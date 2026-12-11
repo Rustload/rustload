@@ -43,8 +43,9 @@
           </span>
           <div class="min-w-0 flex-1">
             <p class="flex items-baseline gap-2">
-              <span class="num text-small font-medium">{t('dashboard.diskFree', { size: formatBytes(disk.free) })}</span
-              >
+              <span class="num text-small font-medium">
+                {t('dashboard.diskFree', { size: formatBytes(disk.free) })}
+              </span>
               <span class="num text-xs text-fg-faint">{t('dashboard.diskOf', { total: formatBytes(disk.total) })}</span>
             </p>
             <ProgressBar

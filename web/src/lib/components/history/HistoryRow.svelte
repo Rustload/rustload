@@ -76,11 +76,12 @@
         <span>{category?.name ?? t('queue.automatic')}</span>
         <span>{formatBytes(size)}</span>
         <span>{t('queue.files', { count: pkg.files.length })}</span>
-        {#if duration !== null}<span class="hidden md:inline"
-            >{t('history.duration', { duration: formatDuration(duration) })}</span
-          >{/if}
-        {#if avgSpeed}<span class="hidden md:inline">{t('history.avgSpeed', { speed: formatSpeed(avgSpeed) })}</span
-          >{/if}
+        {#if duration !== null}<span class="hidden md:inline">
+            {t('history.duration', { duration: formatDuration(duration) })}
+          </span>{/if}
+        {#if avgSpeed}<span class="hidden md:inline">
+            {t('history.avgSpeed', { speed: formatSpeed(avgSpeed) })}
+          </span>{/if}
       </p>
       {#if pkg.error}
         <p class="mt-1 text-small break-words text-bad">{pkg.error}</p>

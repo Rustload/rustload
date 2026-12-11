@@ -127,9 +127,9 @@
         {:else if progress.speed > 0}
           <span class="font-medium text-fg">{formatSpeed(progress.speed)}</span>
           {#if progress.eta !== null}
-            <span title={finish ?? undefined}
-              >{t('dashboard.card.left', { duration: formatDuration(progress.eta) })}</span
-            >
+            <span title={finish ?? undefined}>
+              {t('dashboard.card.left', { duration: formatDuration(progress.eta) })}
+            </span>
           {/if}
         {/if}
       </span>

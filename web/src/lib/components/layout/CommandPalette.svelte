@@ -273,9 +273,9 @@
         autocomplete="off"
         class="h-full min-w-0 flex-1 bg-transparent text-lead placeholder:text-fg-faint focus:outline-none"
       />
-      <kbd class="hidden rounded-chip border border-line px-1.5 py-0.5 text-micro text-fg-faint sm:block"
-        >{t('palette.escKey')}</kbd
-      >
+      <kbd class="hidden rounded-chip border border-line px-1.5 py-0.5 text-micro text-fg-faint sm:block">
+        {t('palette.escKey')}
+      </kbd>
     </div>
 
     <div id="palette-results" role="listbox" class="max-h-[min(60vh,28rem)] overflow-y-auto p-1.5">

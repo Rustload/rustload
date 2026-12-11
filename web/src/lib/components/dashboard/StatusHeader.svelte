@@ -75,11 +75,13 @@
   <div class="min-w-0">
     <h2 class="heading text-[1.5rem] leading-[1.15] font-semibold text-balance sm:text-[2rem]">
       {#if state === 'downloading'}
-        {headline[0]}<span class="whitespace-nowrap"
-          ><span class="readout text-[1.15em] font-medium">{readout.value}</span>&nbsp;<span
-            class="font-medium text-fg-muted">{readout.unit}</span
-          ></span
-        >{headline[1]}
+        {headline[0]}<span class="whitespace-nowrap">
+          <span class="readout text-[1.15em] font-medium">{readout.value}</span>&nbsp;<span
+            class="font-medium text-fg-muted"
+          >
+            {readout.unit}
+          </span>
+        </span>{headline[1]}
       {:else}
         {t(`dashboard.headline.${state}`)}
       {/if}
