@@ -66,8 +66,9 @@
           <div class="min-w-0 flex-1">
             <p class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <span class="font-medium">{account.label || provider}</span>
-              {#if account.label && account.label !== provider}<span class="text-small text-fg-muted">{provider}</span
-                >{/if}
+              {#if account.label && account.label !== provider}<span class="text-small text-fg-muted">
+                  {provider}
+                </span>{/if}
               {#if account.premium}
                 <Badge tone="ok" label={t('settings.accounts.premium')} />
               {:else}
@@ -83,9 +84,9 @@
                 <span>{t('settings.accounts.trafficLeft', { size: formatBytes(account.traffic_left) })}</span>
               {/if}
               <span class="font-mono text-xs leading-5 text-fg-faint">{account.api_key_masked}</span>
-              <span class="text-fg-faint"
-                >{t('settings.accounts.lastCheck', { when: formatRelative(account.last_check) })}</span
-              >
+              <span class="text-fg-faint">
+                {t('settings.accounts.lastCheck', { when: formatRelative(account.last_check) })}
+              </span>
             </p>
             {#if account.last_error}
               <p class="mt-1 text-small break-words text-bad">{account.last_error}</p>

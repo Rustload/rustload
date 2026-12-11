@@ -94,8 +94,10 @@
           y={height - 4}
           text-anchor={i === 0 ? 'start' : i === columns.length - 1 ? 'end' : 'middle'}
           dx={i === 0 ? -(slot - barWidth) / 2 : i === columns.length - 1 ? (slot - barWidth) / 2 : 0}
-          class="fill-fg-faint num text-micro">{column.label}</text
+          class="fill-fg-faint num text-micro"
         >
+          {column.label}
+        </text>
       {/if}
     {/each}
 

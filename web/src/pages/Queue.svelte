@@ -184,9 +184,9 @@
     {#if selected.length}
       <Button size="sm" icon={Pause} onclick={() => bulk((id) => api.packages.pause(id))}>{t('common.pause')}</Button>
       <Button size="sm" icon={Play} onclick={() => bulk((id) => api.packages.resume(id))}>{t('common.resume')}</Button>
-      <Button size="sm" icon={RotateCcw} onclick={() => bulk((id) => api.packages.retry(id))}
-        >{t('common.retry')}</Button
-      >
+      <Button size="sm" icon={RotateCcw} onclick={() => bulk((id) => api.packages.retry(id))}>
+        {t('common.retry')}
+      </Button>
       <Button size="sm" icon={Trash2} onclick={bulkDelete}>{t('common.delete')}</Button>
       <Button size="sm" variant="ghost" icon={X} onclick={() => selection.clear()}>{t('queue.clearSelection')}</Button>
     {/if}

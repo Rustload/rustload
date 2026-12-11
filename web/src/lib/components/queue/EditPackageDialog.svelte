@@ -103,8 +103,8 @@
   </form>
   {#snippet footer()}
     <Button onclick={() => (open = false)}>{t('common.cancel')}</Button>
-    <Button type="submit" form="edit-package-{pkg.id}" variant="primary" loading={saving}
-      >{t('common.saveChanges')}</Button
-    >
+    <Button type="submit" form="edit-package-{pkg.id}" variant="primary" loading={saving}>
+      {t('common.saveChanges')}
+    </Button>
   {/snippet}
 </Dialog>
