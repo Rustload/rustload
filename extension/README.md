@@ -114,7 +114,7 @@ Chrome Web Store and addons.mozilla.org):
 
 ```sh
 npx web-ext build --source-dir extension --artifacts-dir dist --ignore-files 'README*'
-# → dist/rustload-1.1.0.zip
+# → dist/rustload-2.0.0.zip
 ```
 
 or by hand on Linux/macOS:
