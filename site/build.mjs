@@ -16,7 +16,7 @@ const read = (file) => readFileSync(join(ROOT, file), 'utf8')
 const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const plain = (html) =>
   html
-    .replace(/<[^>]+>/g, '')
+    .replace(/<[^>]*>?/g, '')
     .replace(/&(amp|lt|gt|quot|#39);/g, (_, name) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[name])
 
 /** The anchor GitHub gives a heading, so that the same links work in both places. */
