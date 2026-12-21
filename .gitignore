@@ -6,6 +6,8 @@
 
 web/node_modules
 web/dist
+site/node_modules
+site/dist
 
 # Packaged browser extension (see extension/README.md)
 /dist

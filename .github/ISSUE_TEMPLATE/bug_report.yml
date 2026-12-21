@@ -27,8 +27,8 @@ body:
     id: version
     attributes:
       label: Rustload version
-      description: Shown at the bottom of the sidebar and in Settings › About.
-      placeholder: 1.0.0
+      description: Shown in Settings › System.
+      placeholder: 1.1.0
     validations:
       required: true
   - type: dropdown
@@ -36,6 +36,9 @@ body:
     attributes:
       label: How do you run it
       options:
+        - Desktop app for Windows
+        - Desktop app for macOS
+        - Desktop app for Linux
         - Docker image (linux/amd64)
         - Docker image (linux/arm64)
         - Release binary for Linux
@@ -55,5 +58,5 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: The relevant lines from the Logs page (or `docker logs`), around the time of the problem.
+      description: The relevant lines from Settings › System › Logs (or `docker logs`), around the time of the problem.
       render: text

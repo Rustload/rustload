@@ -9,6 +9,6 @@ contact_links:
   - name: Report a security vulnerability
     url: https://github.com/rustload/rustload/security/advisories/new
     about: Privately, so it can be fixed before it is public.
-  - name: Configuration guide
-    url: https://github.com/rustload/rustload/blob/main/docs/configuration.md
+  - name: Documentation
+    url: https://rustload.github.io/rustload/docs/
     about: Every option, accounts, video sites, reverse proxies and integrations.

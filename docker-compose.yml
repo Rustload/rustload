@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     ports:
       - "8800:8800"
-      # Click'n'Load (enable it in Settings › Integrations), see docs/configuration.md.
+      # Click'n'Load (enable it in Settings › Connections), see docs/configuration.md.
       # - "127.0.0.1:9666:9666"
     environment:
       # Files are created as this user/group; use the values of `id` on the host.
@@ -23,5 +23,5 @@ services:
       # in Settings › Folders (e.g. "TV shows" → /series). Rustload never creates them itself.
       # - /srv/series:/series
       # - /srv/games:/games
-      # Watch folder (Settings › Integrations).
+      # Watch folder (Settings › Connections).
       # - /srv/watch:/watch

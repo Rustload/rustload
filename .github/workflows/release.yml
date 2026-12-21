@@ -106,8 +106,8 @@ jobs:
             targets: aarch64-apple-darwin,x86_64-apple-darwin
             args: --target universal-apple-darwin --bundles app,dmg
             bundles: "dmg/*.dmg macos/*.app.tar.gz macos/*.app.tar.gz.sig"
-          # The oldest supported Ubuntu, so the AppImage runs on older distributions too. The .deb is
-          # updated by its package manager, the AppImage by the app.
+          # The oldest supported Ubuntu, so the AppImage runs on older distributions too. Only
+          # the AppImage updates itself.
           - name: Linux
             os: ubuntu-22.04
             args: --bundles appimage,deb
@@ -194,7 +194,7 @@ jobs:
       # Its name has no version, so releases/latest/download/rustload-extension.zip always works.
       - run: |
           mkdir dist
-          cd extension && zip -q -r -X ../dist/rustload-extension.zip . -x README.md
+          cd extension && zip -q -r -X ../dist/rustload-extension.zip . -x 'README*'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-extension
@@ -204,10 +204,11 @@ jobs:
   # Firefox only installs add-ons signed by Mozilla. Signing as "unlisted" publishes nothing on
   # addons.mozilla.org: the signed file is attached to the release and updates itself through
   # firefox-updates.json. Skipped until the AMO_JWT_ISSUER/AMO_JWT_SECRET secrets exist (an API key
-  # of a free addons.mozilla.org account), and only for releases: each version can be signed once.
+  # of a free addons.mozilla.org account), and only for releases: each version can be signed once, so
+  # this waits for everything else to be built.
   firefox:
     name: Firefox add-on
-    needs: ci
+    needs: [versions, binary, desktop, extension]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     env:
@@ -223,7 +224,7 @@ jobs:
       - if: env.AMO_JWT_ISSUER != ''
         run: |
           npx --yes web-ext@8.10.0 sign --channel unlisted --source-dir extension --artifacts-dir signed \
-            --ignore-files README.md --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
+            --ignore-files 'README*' --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
           mkdir dist
           mv signed/*.xpi dist/rustload-firefox.xpi
       - if: env.AMO_JWT_ISSUER != ''
@@ -273,8 +274,8 @@ jobs:
           pattern: release-*
           path: dist
           merge-multiple: true
-      # The manifest the desktop app checks for updates (releases/latest/download/latest.json).
-      - run: python3 .github/scripts/update_manifest.py dist "${GITHUB_REF_NAME#v}" "$GITHUB_REPOSITORY"
+      # Plain names (`Rustload-Windows.exe`), and the manifest the desktop app checks for updates.
+      - run: python3 .github/scripts/release_files.py dist "${GITHUB_REF_NAME#v}" "$GITHUB_REPOSITORY"
       # What installed Firefox add-ons check for updates, when the release has a signed one.
       - run: |
           [ -f dist/rustload-firefox.xpi ] || exit 0
@@ -301,16 +302,26 @@ jobs:
             exit 1
           fi
           {
-            echo "## Install"
+            files="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+            echo "### Which file do I need?"
             echo
-            echo "- **Docker** (\`linux/amd64\`, \`linux/arm64\`): \`ghcr.io/rustload/rustload:$version\` — see the [quick start](https://github.com/rustload/rustload#quick-start-docker)."
-            echo "- **Binary**: download the archive for your system below, extract it and run \`rustload\` — see [running without Docker](https://github.com/rustload/rustload#without-docker)."
-            echo "- **Desktop app**: \`Rustload_${version}_x64-setup.exe\` (Windows, or \`Rustload_${version}_x64-portable.zip\` to run without installing), \`Rustload_${version}_universal.dmg\` (macOS), \`Rustload_${version}_amd64.AppImage\` or \`.deb\` (Linux) — see [the desktop app](https://github.com/rustload/rustload#desktop-app). Installed apps update themselves."
-            echo "- **Browser extension**: \`rustload-firefox.xpi\` for Firefox (one click, updates itself) or \`rustload-extension.zip\` for Chrome, Edge and Brave — see [how to install it](https://github.com/rustload/rustload/blob/main/extension/README.md#install)."
+            echo "Not sure? The [download page](https://rustload.github.io/rustload/) picks the right one for you."
             echo
-            echo "\`SHA256SUMS\` lists the checksum of every file; \`gh attestation verify <file> -R rustload/rustload\` proves it was built here."
+            echo "| I want Rustload on… | Download |"
+            echo "|---|---|"
+            echo "| **Windows** | [Rustload-Windows.exe]($files/Rustload-Windows.exe) (or the [portable version]($files/Rustload-Windows-portable.zip), nothing to install) |"
+            echo "| **macOS** | [Rustload-macOS.dmg]($files/Rustload-macOS.dmg) |"
+            echo "| **Linux** | [Rustload-Linux.AppImage]($files/Rustload-Linux.AppImage) (or the [.deb package]($files/Rustload-Linux.deb) for Debian and Ubuntu) |"
+            echo "| **A server or a NAS** | Docker: \`ghcr.io/rustload/rustload:$version\`, see [how to install it](https://github.com/rustload/rustload#on-a-server-or-a-nas) |"
+            echo "| **My browser** | [Firefox]($files/rustload-firefox.xpi), or [Chrome, Edge, Brave](https://github.com/rustload/rustload/blob/main/extension/README.md#install) |"
+            echo
+            echo "The \`rustload-server-…\` files are the server without Docker. Everything else is for automatic updates."
+            echo
+            echo "### What changed"
             echo
             echo "$changes"
+            echo
+            echo "<sub>\`SHA256SUMS\` lists the checksum of every file; \`gh attestation verify <file> -R rustload/rustload\` proves it was built here.</sub>"
           } > notes.md
       - name: Create the release
         env:
