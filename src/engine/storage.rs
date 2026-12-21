@@ -3,20 +3,26 @@
 
 use std::{
     collections::HashMap,
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
 };
 
 use regex::{Regex, RegexBuilder};
 
 use super::{Engine, naming, task::TaskError};
 use crate::{
+    config::Config,
     db::{self, packages::PackageUpdate},
     models::{CategoryRow, DownloadRow, DownloadStatus, PackageRow},
 };
 
 /// Absolute folder of a category: relative paths live under the download root.
 pub fn category_path(root: &Path, category: &CategoryRow) -> PathBuf {
-    let path = Path::new(category.path.trim());
+    folder_path(root, &category.path)
+}
+
+/// [`category_path`] of a folder not stored yet.
+pub fn folder_path(root: &Path, folder: &str) -> PathBuf {
+    let path = Path::new(folder.trim());
     if path.as_os_str().is_empty() {
         root.to_path_buf()
     } else if path.is_absolute() {
@@ -40,6 +46,62 @@ pub async fn missing_mount(root: &Path, category: &CategoryRow) -> Option<PathBu
         Ok(metadata) if metadata.is_dir() => None,
         _ => Some(dir),
     }
+}
+
+/// Whether files written to `dir` would land in the config folder, whatever the path looks like
+/// (`..`, symbolic links): it holds the programs Rustload runs (`bin`), its database and its keys.
+/// A download root the user keeps inside the config folder stays usable.
+pub async fn in_config_dir(config: &Config, dir: &Path) -> bool {
+    let (config_dir, root, dir) = (config.config_dir.clone(), config.download_root.clone(), dir.to_path_buf());
+    let inside = tokio::task::spawn_blocking(move || {
+        let (config_dir, root) = (resolve(&config_dir), resolve(&root));
+        let own_root = !same_dir(&root, &config_dir);
+        for ancestor in resolve(&dir).ancestors() {
+            if same_dir(ancestor, &config_dir) {
+                return true;
+            }
+            if own_root && same_dir(ancestor, &root) {
+                return false;
+            }
+        }
+        false
+    });
+    inside.await.unwrap_or(true)
+}
+
+/// Follows the symbolic links and `..` of the part of `path` that exists; the rest is appended.
+fn resolve(path: &Path) -> PathBuf {
+    let mut resolved = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            // Of a resolved path: the real parent.
+            Component::ParentDir => {
+                resolved.pop();
+            }
+            Component::Normal(name) => {
+                resolved.push(name);
+                if let Ok(real) = resolved.canonicalize() {
+                    resolved = real;
+                }
+            }
+            Component::Prefix(_) | Component::RootDir => resolved.push(component),
+        }
+    }
+    resolved
+}
+
+/// The same folder, also through another mount of it or, on file systems ignoring case, another
+/// spelling.
+fn same_dir(a: &Path, b: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if let (Ok(a), Ok(b)) = (a.metadata(), b.metadata()) {
+            return (a.dev(), a.ino()) == (b.dev(), b.ino());
+        }
+    }
+    a == b
 }
 
 /// Compiled size limit of a rule: rules are short expressions, this only stops pathological ones.
@@ -141,6 +203,9 @@ impl Engine {
             None => self.config.download_root.clone(),
         };
         let dir = if package.create_subfolder { base.join(naming::sanitize(&package.name)) } else { base };
+        if in_config_dir(&self.config, &dir).await {
+            return Err(TaskError::Fatal(config_folder_error(&dir)));
+        }
 
         db::packages::update(
             &self.db,
@@ -154,6 +219,11 @@ impl Engine {
         .await?;
         Ok(dir)
     }
+}
+
+/// Why nothing is written to `dir` (see [`in_config_dir`]).
+pub fn config_folder_error(dir: &Path) -> String {
+    format!("the folder {} is inside Rustload's config folder: choose another one", dir.display())
 }
 
 pub async fn remove_temp_file(download: &DownloadRow) {
@@ -280,6 +350,75 @@ mod tests {
             c.path = "/media/movies".into();
             assert_eq!(category_path(root, &c), PathBuf::from("/media/movies"));
         }
+    }
+
+    /// The config folder kept in the download root, and a package named like it.
+    #[tokio::test]
+    async fn no_package_lands_in_the_config_folder() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let dir = tempfile::tempdir().unwrap();
+        let config = Config { download_root: dir.path().to_path_buf(), ..Config::for_tests(dir.path()) };
+        let db = db::open(&config.database_path()).await.unwrap();
+        db::categories::seed_defaults(&db).await.unwrap();
+        let settings = std::sync::Arc::new(crate::settings::SettingsStore::load(db.clone()).await.unwrap());
+        let engine =
+            Engine::new(db, config.into(), settings, crate::events::EventBus::new().into(), Default::default())
+                .await
+                .unwrap();
+        let options = |name: &str| super::super::intake::AddOptions {
+            name: Some(name.into()),
+            create_subfolder: Some(true),
+            ..Default::default()
+        };
+        let links = ["https://host.example/a.zip".to_owned()];
+        let id = super::super::intake::add_links(&engine, &links, &options("config")).await.unwrap();
+        let refused = engine.package_dir(id, None).await;
+        assert!(matches!(refused, Err(TaskError::Fatal(message)) if message.contains("config folder")));
+        // Not stored: another name fixes it.
+        assert_eq!(db::packages::get(&engine.db, id).await.unwrap().unwrap().dest_dir, None);
+        let id = super::super::intake::add_links(&engine, &links, &options("other")).await.unwrap();
+        assert_eq!(engine.package_dir(id, None).await.unwrap(), dir.path().join("other"));
+    }
+
+    #[tokio::test]
+    async fn recognises_the_config_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = Config::for_tests(dir.path());
+        let (root, config_dir) = (config.download_root.clone(), config.config_dir.clone());
+        std::fs::create_dir_all(root.join("music")).unwrap();
+        std::fs::create_dir_all(config_dir.join("bin")).unwrap();
+        for inside in [
+            config_dir.clone(),
+            config_dir.join("bin"),
+            config_dir.join("new/folder"),
+            root.join("../config/bin"),
+            root.join("missing/../../config"),
+        ] {
+            assert!(in_config_dir(&config, &inside).await, "{}", inside.display());
+        }
+        for outside in [root.clone(), root.join("music"), dir.path().join("config2"), config_dir.join("../downloads/x")]
+        {
+            assert!(!in_config_dir(&config, &outside).await, "{}", outside.display());
+        }
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&config_dir, root.join("link")).unwrap();
+            std::os::unix::fs::symlink(root.join("music"), config_dir.join("music")).unwrap();
+            assert!(in_config_dir(&config, &root.join("link/bin")).await);
+            assert!(in_config_dir(&config, &root.join("link/new")).await);
+            assert!(!in_config_dir(&config, &config_dir.join("music")).await);
+        }
+
+        // Downloads kept in the config folder, config folder kept in the downloads.
+        let nested = Config { download_root: config_dir.join("downloads"), ..config.clone() };
+        std::fs::create_dir(&nested.download_root).unwrap();
+        assert!(!in_config_dir(&nested, &nested.download_root.join("a")).await);
+        assert!(in_config_dir(&nested, &config_dir.join("bin")).await);
+        let around = Config { download_root: dir.path().to_path_buf(), ..config.clone() };
+        assert!(in_config_dir(&around, &dir.path().join("config")).await);
+        assert!(!in_config_dir(&around, &dir.path().join("other")).await);
+        let same = Config { download_root: config_dir.clone(), ..config };
+        assert!(in_config_dir(&same, &config_dir.join("bin")).await);
     }
 
     /// Only a drive or a network share is absolute on Windows: `/series` stays below the root,

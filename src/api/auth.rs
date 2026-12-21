@@ -158,6 +158,9 @@ const SESSION_ONLY: [&str; 10] = [
     "/api/media/ffmpeg/install",
     "/api/extraction/",
 ];
+/// Endpoints the API key can only read: categories say where files are written, and a file in the
+/// wrong place can be run.
+const SESSION_ONLY_WRITES: [&str; 1] = ["/api/categories"];
 /// Header the web interface adds to every request. Other sites cannot set it without a CORS
 /// preflight, which is never granted: requests without it are refused (CSRF protection).
 const CSRF_HEADER: &str = "x-rustload-request";
@@ -173,7 +176,8 @@ pub async fn require_auth(State(state): State<AppState>, jar: CookieJar, mut req
         Ok(caller) => caller,
         Err(error) => return error.into_response(),
     };
-    if caller.api_key && SESSION_ONLY.iter().any(|prefix| path.starts_with(prefix)) {
+    let covers = |prefixes: &[&str]| prefixes.iter().any(|prefix| path.starts_with(prefix));
+    if caller.api_key && (covers(&SESSION_ONLY) || (unsafe_method && covers(&SESSION_ONLY_WRITES))) {
         return ApiError::new(StatusCode::FORBIDDEN, "SESSION_REQUIRED", "this endpoint requires a logged-in user")
             .into_response();
     }

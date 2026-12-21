@@ -10,11 +10,12 @@ use serde_json::{Value, json};
 
 use super::{AppState, Ids};
 use crate::{
+    config::Config,
     db::{
         self, Table,
         categories::{CategoryInput, normalize_extensions},
     },
-    engine::storage::{category_path, missing_mount, rule},
+    engine::storage::{category_path, config_folder_error, folder_path, in_config_dir, missing_mount, rule},
     error::{ApiError, ApiResult, OrNotFound},
     models::CategoryRow,
 };
@@ -86,7 +87,7 @@ fn rule_error(error: &regex::Error) -> String {
 }
 
 impl CategoryBody {
-    fn validate(self) -> ApiResult<CategoryInput> {
+    async fn validate(self, config: &Config) -> ApiResult<CategoryInput> {
         let name = self.name.trim().to_owned();
         if name.is_empty() {
             return Err(ApiError::bad_request("INVALID_CATEGORY", "the category name is required"));
@@ -100,6 +101,10 @@ impl CategoryBody {
         {
             return Err(ApiError::bad_request("INVALID_PATTERN", format!("invalid rule: {}", rule_error(&error))));
         }
+        let folder = folder_path(&config.download_root, &self.path);
+        if in_config_dir(config, &folder).await {
+            return Err(ApiError::bad_request("CONFIG_FOLDER", config_folder_error(&folder)));
+        }
         Ok(CategoryInput {
             name,
             path: self.path.trim().to_owned(),
@@ -111,7 +116,7 @@ impl CategoryBody {
 }
 
 pub async fn create(State(state): State<AppState>, Json(body): Json<CategoryBody>) -> ApiResult<Json<CategoryView>> {
-    let id = db::categories::insert(state.db(), &body.validate()?).await?;
+    let id = db::categories::insert(state.db(), &body.validate(&state.config).await?).await?;
     let row = db::categories::get(state.db(), id).await?.or_not_found("category")?;
     Ok(Json(view(&state, row).await))
 }
@@ -122,7 +127,7 @@ pub async fn update(
     Json(body): Json<CategoryBody>,
 ) -> ApiResult<Json<CategoryView>> {
     db::categories::get(state.db(), id).await?.or_not_found("category")?;
-    db::categories::update(state.db(), id, &body.validate()?).await?;
+    db::categories::update(state.db(), id, &body.validate(&state.config).await?).await?;
     let row = db::categories::get(state.db(), id).await?.or_not_found("category")?;
     Ok(Json(view(&state, row).await))
 }

@@ -74,6 +74,35 @@ async fn answer(request: RequestBuilder) -> (u16, Value) {
 }
 
 #[tokio::test]
+async fn api_key_reads_categories_but_does_not_change_them() {
+    let api = Api::start(|_, _| {}).await;
+    let key = api.api_key();
+    let body = json!({ "name": "Tools", "path": "tools" });
+    assert_eq!(answer(api.get("/api/categories").header("x-api-key", &key)).await.0, 200);
+    for (method, path) in [
+        (Method::POST, "/api/categories"),
+        (Method::PUT, "/api/categories/1"),
+        (Method::DELETE, "/api/categories/1"),
+        (Method::POST, "/api/categories/reorder"),
+    ] {
+        let (status, error) = answer(api.request(method.clone(), path).header("x-api-key", &key).json(&body)).await;
+        assert_eq!((status, &error["code"]), (403, &json!("SESSION_REQUIRED")), "{method} {path}");
+    }
+    let cookie = api.log_in().await;
+    assert_eq!(answer(api.post("/api/categories", &body).header("cookie", &cookie)).await.0, 200);
+
+    // Nobody sends files to the config folder.
+    let config_dir = api.dir.path().join("config").join("bin");
+    for path in [config_dir.to_str().unwrap(), "../config/bin"] {
+        let body = json!({ "name": "Tools", "path": path });
+        for request in [api.post("/api/categories", &body), api.request(Method::PUT, "/api/categories/1").json(&body)] {
+            let (status, error) = answer(request.header("cookie", &cookie)).await;
+            assert_eq!((status, &error["code"]), (400, &json!("CONFIG_FOLDER")), "{path}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn refuses_public_host_names_while_the_login_is_off() {
     let api = Api::start(|config, _| {
         config.auth_enabled = false;
