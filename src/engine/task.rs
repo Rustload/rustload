@@ -14,6 +14,7 @@ use super::{
     m3u::{self, Playlist},
     media, naming,
     resolve::{self, Resolved},
+    storage,
     transfer::{Connection, Probe, ResumeState, Transfer, TransferError, TransferOptions},
 };
 use crate::{
@@ -302,7 +303,13 @@ pub(super) async fn download_dir(
     filename: Option<&str>,
 ) -> Result<PathBuf, TaskError> {
     let starting = filename.map(|name| (download.id, name));
-    Ok(engine.package_dir(download.package_id, starting).await?.join(naming::sanitize_relative_dir(&download.rel_dir)))
+    let package_dir = engine.package_dir(download.package_id, starting).await?;
+    let dir = package_dir.join(naming::sanitize_relative_dir(&download.rel_dir));
+    // Checked for every file: the sub-folder comes from the link, and links on the disk may change.
+    if storage::in_config_dir(&engine.config, &dir).await {
+        return Err(TaskError::Fatal(storage::config_folder_error(&dir)));
+    }
+    Ok(dir)
 }
 
 pub(super) async fn create_dir(dir: &Path) -> Result<(), TaskError> {
