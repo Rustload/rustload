@@ -252,7 +252,6 @@ mod tests {
     /// resumes it.
     #[tokio::test]
     async fn contacts_received_links_once_resumed() {
-        let _ = rustls::crypto::ring::default_provider().install_default();
         let requests = Arc::new(std::sync::atomic::AtomicU32::new(0));
         let count = || requests.load(std::sync::atomic::Ordering::SeqCst);
         let counter = requests.clone();
@@ -260,16 +259,10 @@ mod tests {
             counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             async { ([(header::CONTENT_TYPE, "application/octet-stream")], "data") }
         });
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let server = listener.local_addr().unwrap();
-        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let server = crate::testing::spawn(app).await;
 
         let dir = tempfile::tempdir().unwrap();
-        let config = crate::config::Config::for_tests(dir.path());
-        let db = db::open(&config.database_path()).await.unwrap();
-        let settings = Arc::new(crate::settings::SettingsStore::load(db.clone()).await.unwrap());
-        let events = Arc::new(crate::events::EventBus::new());
-        let engine = Engine::new(db, config.into(), settings, events, CancellationToken::new()).await.unwrap();
+        let engine = crate::testing::engine(dir.path()).await;
 
         let links = format!("http://{server}/file.bin\nhttp://{server}/list.m3u8");
         submit(&engine, &links, PackageMeta::default(), &HeaderMap::new()).await;

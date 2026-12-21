@@ -442,15 +442,6 @@ mod tests {
 
     const HELLO_MD5: &str = "md5:5d41402abc4b2a76b9719d911017c592";
 
-    async fn test_engine(dir: &Path) -> Arc<Engine> {
-        let _ = rustls::crypto::ring::default_provider().install_default();
-        let config = crate::config::Config::for_tests(dir);
-        let db = db::open(&config.database_path()).await.unwrap();
-        let settings = Arc::new(crate::settings::SettingsStore::load(db.clone()).await.unwrap());
-        let events = Arc::new(crate::events::EventBus::new());
-        Engine::new(db, Arc::new(config), settings, events, tokio_util::sync::CancellationToken::new()).await.unwrap()
-    }
-
     /// A package in the verify stage whose files are completed with the given content.
     async fn verifying_package(engine: &Engine, dir: &Path, files: &[(&str, &str, Option<&str>)]) -> i64 {
         let package = db::packages::NewPackage {
@@ -518,7 +509,7 @@ mod tests {
     #[tokio::test]
     async fn verifies_downloads_again_then_fails_corrupted_files() {
         let dir = tempfile::tempdir().unwrap();
-        let engine = test_engine(dir.path()).await;
+        let engine = crate::testing::engine(dir.path()).await;
         let files = dir.path().join("files");
         std::fs::create_dir_all(&files).unwrap();
         let package_id = verifying_package(
@@ -570,7 +561,7 @@ mod tests {
     #[tokio::test]
     async fn skips_verification_when_disabled() {
         let dir = tempfile::tempdir().unwrap();
-        let engine = test_engine(dir.path()).await;
+        let engine = crate::testing::engine(dir.path()).await;
         engine.settings.modify(|s| s.postprocess.verify_checksums = false).await.unwrap();
         let package_id = verifying_package(&engine, dir.path(), &[("bad.bin", "corrupted", Some(HELLO_MD5))]).await;
         verify(&engine, package_id).await;
@@ -587,7 +578,7 @@ mod tests {
     #[tokio::test]
     async fn downloads_files_rejected_by_an_interrupted_verification() {
         let dir = tempfile::tempdir().unwrap();
-        let engine = test_engine(dir.path()).await;
+        let engine = crate::testing::engine(dir.path()).await;
         let package_id = verifying_package(
             &engine,
             dir.path(),
@@ -610,7 +601,7 @@ mod tests {
     #[tokio::test]
     async fn fails_files_that_cannot_be_read() {
         let dir = tempfile::tempdir().unwrap();
-        let engine = test_engine(dir.path()).await;
+        let engine = crate::testing::engine(dir.path()).await;
         let package_id = verifying_package(
             &engine,
             dir.path(),
@@ -632,7 +623,7 @@ mod tests {
     #[tokio::test]
     async fn counts_each_failed_file() {
         let dir = tempfile::tempdir().unwrap();
-        let engine = test_engine(dir.path()).await;
+        let engine = crate::testing::engine(dir.path()).await;
         let package_id = verifying_package(
             &engine,
             dir.path(),
@@ -652,7 +643,7 @@ mod tests {
     #[tokio::test]
     async fn counts_a_package_extracted_again_once() {
         let dir = tempfile::tempdir().unwrap();
-        let engine = test_engine(dir.path()).await;
+        let engine = crate::testing::engine(dir.path()).await;
         let package_id = verifying_package(&engine, dir.path(), &[("a.bin", "hello", Some(HELLO_MD5))]).await;
         verify(&engine, package_id).await;
         assert_eq!(stats(&engine).await.packages, 1);

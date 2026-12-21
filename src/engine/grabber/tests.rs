@@ -1,6 +1,6 @@
 //! Link checks against a local HTTP server and a scratch database.
 
-use std::{net::SocketAddr, path::Path, sync::Arc};
+use std::net::SocketAddr;
 
 use axum::{
     Router,
@@ -8,20 +8,11 @@ use axum::{
     response::Html,
     routing::get,
 };
-use tokio_util::sync::CancellationToken;
 
 use super::*;
-use crate::{config::Config, engine::intake, events::EventBus, hosters::FolderEntry, settings::SettingsStore};
+use crate::{engine::intake, hosters::FolderEntry, testing};
 
 const HASH: &str = "c12fe1c06bba254a9dc9f519b335aa7c1367a88a";
-
-async fn engine(dir: &Path) -> Arc<Engine> {
-    let _ = rustls::crypto::ring::default_provider().install_default();
-    let db = db::open(&dir.join("rustload.db")).await.unwrap();
-    let settings = Arc::new(SettingsStore::load(db.clone()).await.unwrap());
-    let config = Arc::new(Config::from_env().unwrap());
-    Engine::new(db, config, settings, Arc::new(EventBus::new()), CancellationToken::new()).await.unwrap()
-}
 
 /// A file, a dead link and a page listing links.
 async fn server() -> SocketAddr {
@@ -38,10 +29,7 @@ async fn server() -> SocketAddr {
         )
         .route("/gone", get(|| async { StatusCode::NOT_FOUND }))
         .route("/page", get(move || async move { Html(page) }));
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    addr
+    testing::spawn(app).await
 }
 
 /// HLS streams and M3U lists, with and without their usual extension.
@@ -60,10 +48,7 @@ async fn playlist_server() -> SocketAddr {
         .route("/private/master.m3u8", get(|| async { StatusCode::FORBIDDEN }))
         .route("/gone.m3u", get(|| async { StatusCode::NOT_FOUND }))
         .route("/login.m3u8", get(|| async { Html("<html><body>Sign in</body></html>") }));
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    addr
+    testing::spawn(app).await
 }
 
 fn links(urls: &[String]) -> Vec<Link> {
@@ -73,7 +58,7 @@ fn links(urls: &[String]) -> Vec<Link> {
 #[tokio::test]
 async fn checks_files_pages_and_magnets() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = engine(dir.path()).await;
+    let engine = testing::engine(dir.path()).await;
     let base = format!("http://{}", server().await);
     let file = format!("{base}/file.bin");
     let queued = intake::add_links(&engine, std::slice::from_ref(&file), &Default::default()).await.unwrap();
@@ -131,7 +116,7 @@ async fn checks_files_pages_and_magnets() {
 #[tokio::test]
 async fn pages_are_scanned_only_on_request() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = engine(dir.path()).await;
+    let engine = testing::engine(dir.path()).await;
     let results = check_links(&engine, links(&[format!("http://{}/page", server().await)]), false).await.unwrap();
     assert_eq!(results[0].handler.kind, HandlerKind::Page);
     assert!(results[0].found.is_none());
@@ -140,7 +125,7 @@ async fn pages_are_scanned_only_on_request() {
 #[tokio::test]
 async fn selects_handlers_in_resolution_order() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = engine(dir.path()).await;
+    let engine = testing::engine(dir.path()).await;
     // No debrid account: plugins, then the link itself.
     let mega = HandlerInfo::of(&Handler::select(&engine, "https://mega.nz/file/AbC#k3y").await);
     assert_eq!((mega.kind, mega.id.as_deref(), mega.name.as_str()), (HandlerKind::Hoster, Some("mega"), "MEGA"));
@@ -151,7 +136,7 @@ async fn selects_handlers_in_resolution_order() {
 #[tokio::test]
 async fn routes_links_without_contacting_them() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = engine(dir.path()).await;
+    let engine = testing::engine(dir.path()).await;
     // Nothing listens on port 9: a probe would report the link unreachable.
     let links = ["https://mega.nz/file/AbC#k3y", "http://127.0.0.1:9/report.pdf"].map(|u| Link::parse(u).unwrap());
     let routed = route_links(&engine, links.into()).await.unwrap();
@@ -169,7 +154,7 @@ async fn routes_links_without_contacting_them() {
 #[tokio::test]
 async fn checks_playlists() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = engine(dir.path()).await;
+    let engine = testing::engine(dir.path()).await;
     // Streams are reported without running yt-dlp.
     engine.settings.modify(|s| s.media.enabled = false).await.unwrap();
     let base = format!("http://{}", playlist_server().await);
@@ -215,7 +200,7 @@ async fn checks_playlists() {
 #[tokio::test]
 async fn adds_playlists_as_streams_and_links() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = engine(dir.path()).await;
+    let engine = testing::engine(dir.path()).await;
     let base = format!("http://{}", playlist_server().await);
     let urls = [format!("{base}/lists/road-trip.m3u"), format!("{base}/films/big-buck-bunny/master.m3u8")];
     let id = intake::add_links(&engine, &urls, &Default::default()).await.unwrap();
@@ -293,4 +278,28 @@ fn serializes_the_documented_shape() {
     for key in ["host", "filename", "size", "error", "duplicate", "folder", "found", "magnet"] {
         assert!(json[key].is_null(), "{key}");
     }
+}
+
+/// Links sent by a web page (Click'n'Load) do not make Rustload contact the servers they name.
+#[tokio::test]
+async fn lists_shares_unless_their_package_is_held() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = testing::engine(dir.path()).await;
+    let share = "<d:response><d:href>/public.php/dav/files/kFy9Lek5sm928xP/</d:href><d:collection/></d:response>\
+                 <d:response><d:href>/public.php/dav/files/kFy9Lek5sm928xP/a.txt</d:href></d:response>";
+    let status = r#"{ "installed": true, "versionstring": "31.0.4" }"#;
+    let app = Router::new()
+        .route("/status.php", get(move || async move { status }))
+        .fallback(move || async move { (StatusCode::MULTI_STATUS, share) });
+    let base = testing::serve(app).await;
+    let links = [format!("{base}/s/kFy9Lek5sm928xP")];
+
+    let held = intake::AddOptions { paused: Some(true), hold_checks: true, ..Default::default() };
+    let id = intake::add_links(&engine, &links, &held).await.unwrap();
+    assert_eq!(db::downloads::list_by_package(&engine.db, id).await.unwrap()[0].url, links[0]);
+
+    let options = intake::AddOptions { paused: Some(true), ..Default::default() };
+    let id = intake::add_links(&engine, &links, &options).await.unwrap();
+    let url = format!("{base}/public.php/dav/files/kFy9Lek5sm928xP/a.txt");
+    assert_eq!(db::downloads::list_by_package(&engine.db, id).await.unwrap()[0].url, url);
 }

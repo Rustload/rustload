@@ -21,9 +21,12 @@ mod logging;
 mod media;
 mod models;
 mod net;
+mod plugins;
 mod privileges;
 mod settings;
 mod stats;
+#[cfg(test)]
+mod testing;
 mod util;
 mod web;
 
@@ -86,7 +89,7 @@ impl Server {
         match engine.extractor.tool_name() {
             Some(tool) => tracing::info!("archive extraction with {tool}"),
             None if media::tools::can_install_seven_zip() => tracing::warn!(
-                "7-Zip not found: only ZIP archives can be extracted; install it from Settings › Extraction"
+                "7-Zip not found: only ZIP archives can be extracted; install it from Settings › Downloads"
             ),
             None => tracing::warn!("7-Zip not found: only ZIP archives can be extracted"),
         }

@@ -99,7 +99,7 @@ impl DownloadClient {
         });
         Ok(Self {
             any: builder().redirect(redirect::Policy::none()).build()?,
-            public: builder().redirect(follow).dns_resolver(PublicResolver { is_internal, proxies }).build()?,
+            public: builder().redirect(follow).dns_resolver(PublicResolver { is_internal, exempt: proxies }).build()?,
             is_internal,
             proxied,
         })
@@ -108,6 +108,15 @@ impl DownloadClient {
     /// The client for addresses that are always public: hosters and what they link to.
     pub fn public(&self) -> &reqwest::Client {
         &self.public
+    }
+
+    /// The client for requests of a hoster plugin. The one reaching any address does not follow
+    /// redirects.
+    pub fn reaching(&self, reach: Reach) -> &reqwest::Client {
+        match reach {
+            Reach::Any => &self.any,
+            Reach::Public => self.public(),
+        }
     }
 
     /// Sends a GET and follows redirects. `timeout` covers each request and the body of the last
@@ -167,14 +176,28 @@ fn redirect_target(response: &Response) -> Option<Url> {
     response.url().join(location).ok().filter(|url| matches!(url.scheme(), "http" | "https"))
 }
 
-/// Adapts the headers to a redirect, like reqwest and browsers do: credentials stay with the server
-/// they were meant for, and the next one learns where the request comes from.
-fn carry_headers(headers: &mut HeaderMap, from: &Url, to: &Url) {
+/// The reason behind an error: reqwest's own message only says that the request failed.
+pub fn root_cause(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut current = error;
+    while let Some(source) = current.source() {
+        current = source;
+    }
+    current.to_string()
+}
+
+/// Removes the credentials when requests go to another server than the one they were meant for.
+pub fn keep_credentials_home(headers: &mut HeaderMap, from: &Url, to: &Url) {
     if from.origin() != to.origin() {
         for name in [header::AUTHORIZATION, header::COOKIE, header::PROXY_AUTHORIZATION] {
             headers.remove(name);
         }
     }
+}
+
+/// Adapts the headers to a redirect, like reqwest and browsers do: credentials stay with the server
+/// they were meant for, and the next one learns where the request comes from.
+fn carry_headers(headers: &mut HeaderMap, from: &Url, to: &Url) {
+    keep_credentials_home(headers, from, to);
     if from.scheme() == "https" && to.scheme() == "http" {
         return;
     }
@@ -207,14 +230,14 @@ impl std::error::Error for PrivateAddress {}
 /// checking the name before, leaves no gap for a name that changes address in between.
 struct PublicResolver {
     is_internal: fn(IpAddr) -> bool,
-    /// The proxies of the environment are the user's, wherever they are.
-    proxies: Arc<[String]>,
+    /// Hosts of the user, wherever they are: the proxies of the environment, servers of plugins.
+    exempt: Arc<[String]>,
 }
 
 impl Resolve for PublicResolver {
     fn resolve(&self, name: Name) -> Resolving {
         let is_internal = self.is_internal;
-        let exempt = self.proxies.iter().any(|proxy| proxy.eq_ignore_ascii_case(name.as_str()));
+        let exempt = self.exempt.iter().any(|host| host.eq_ignore_ascii_case(name.as_str()));
         Box::pin(async move {
             let found: Vec<SocketAddr> = tokio::net::lookup_host((name.as_str(), 0)).await?.collect();
             let kept: Vec<SocketAddr> =
@@ -225,6 +248,12 @@ impl Resolve for PublicResolver {
             Ok(Box::new(kept.into_iter()) as Addrs)
         })
     }
+}
+
+/// A resolver giving public addresses only, except for the `trusted` hosts and the proxies.
+pub fn public_resolver(mut trusted: Vec<String>) -> impl Resolve + 'static {
+    trusted.extend_from_slice(&proxy_hosts());
+    PublicResolver { is_internal: net::is_internal, exempt: trusted.into() }
 }
 
 /// Hosts of the proxies set in the environment, which reqwest uses.
@@ -263,7 +292,11 @@ pub async fn read_json_up_to<T: DeserializeOwned>(response: Response, limit: usi
 
 /// The text of a response, like [`read_json`].
 pub async fn read_text(response: Response) -> Result<String, BodyError> {
-    Ok(String::from_utf8_lossy(&read(response, MAX_BODY).await?).into_owned())
+    read_text_up_to(response, MAX_BODY).await
+}
+
+pub async fn read_text_up_to(response: Response, limit: usize) -> Result<String, BodyError> {
+    Ok(String::from_utf8_lossy(&read(response, limit).await?).into_owned())
 }
 
 async fn read(mut response: Response, limit: usize) -> Result<Vec<u8>, BodyError> {
@@ -285,7 +318,7 @@ mod tests {
     use super::*;
 
     fn client(is_internal: fn(IpAddr) -> bool) -> DownloadClient {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        crate::testing::install_tls();
         DownloadClient::build(&Settings::default(), is_internal).unwrap()
     }
 

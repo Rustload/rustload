@@ -98,6 +98,11 @@ impl Session {
         self.credentials.lock().expect("poisoned").token.clone()
     }
 
+    /// Replaces the token after a login made outside of [`Self::call`].
+    pub fn renew(&self, token: String) {
+        self.set_token(Some(token));
+    }
+
     /// Stores a new session token, or forgets an expired one.
     fn set_token(&self, token: Option<String>) {
         let mut credentials = self.credentials.lock().expect("poisoned");

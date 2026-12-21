@@ -197,6 +197,10 @@ pub struct CategoryRow {
     pub position: i64,
     /// Regular expression, empty when the category has no rule.
     pub pattern: String,
+    /// Content it receives (`series`, `movies`), empty for none in particular.
+    pub kind: String,
+    /// Sub-folders made for that content (see [`crate::engine::release`]), empty for none.
+    pub layout: String,
 }
 
 impl CategoryRow {

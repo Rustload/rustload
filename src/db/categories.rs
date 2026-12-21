@@ -11,8 +11,11 @@ pub struct CategoryInput {
     pub path: String,
     pub extensions: Vec<String>,
     pub is_default: bool,
-    /// Regular expression (see [`crate::engine::storage::rule`]), empty for none.
+    /// Regular expression (see [`crate::util::user_regex`]), empty for none.
     pub pattern: String,
+    /// `series`, `movies` or empty (see [`crate::engine::release`]).
+    pub kind: String,
+    pub layout: String,
 }
 
 /// Extensions as stored: lowercase, without leading dot, letters and digits only, each once.
@@ -48,13 +51,15 @@ pub async fn insert_at(conn: &mut SqliteConnection, input: &CategoryInput, posit
         sqlx::query("UPDATE categories SET is_default = 0").execute(&mut *conn).await?;
     }
     Ok(sqlx::query_scalar(
-        "INSERT INTO categories (name, path, extensions, pattern, is_default, position)
-         VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+        "INSERT INTO categories (name, path, extensions, pattern, kind, layout, is_default, position)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
     )
     .bind(&input.name)
     .bind(&input.path)
     .bind(input.extensions.join(","))
     .bind(&input.pattern)
+    .bind(&input.kind)
+    .bind(&input.layout)
     .bind(input.is_default)
     .bind(position)
     .fetch_one(conn)
@@ -75,7 +80,7 @@ pub async fn update_in(conn: &mut SqliteConnection, id: i64, input: &CategoryInp
     }
     // The default flag can be moved to another category but never removed from the last holder.
     sqlx::query(
-        "UPDATE categories SET name = ?, path = ?, extensions = ?, pattern = ?,
+        "UPDATE categories SET name = ?, path = ?, extensions = ?, pattern = ?, kind = ?, layout = ?,
             is_default = CASE WHEN ? THEN 1 ELSE is_default END
          WHERE id = ?",
     )
@@ -83,6 +88,8 @@ pub async fn update_in(conn: &mut SqliteConnection, id: i64, input: &CategoryInp
     .bind(&input.path)
     .bind(input.extensions.join(","))
     .bind(&input.pattern)
+    .bind(&input.kind)
+    .bind(&input.layout)
     .bind(input.is_default)
     .bind(id)
     .execute(conn)
@@ -114,6 +121,8 @@ pub async fn seed_defaults(db: &Db) -> Result<()> {
         extensions: Vec::new(),
         is_default: true,
         pattern: String::new(),
+        kind: String::new(),
+        layout: String::new(),
     };
     insert(db, &downloads).await?;
     Ok(())

@@ -22,7 +22,7 @@ use crate::{
     events::{Notice, NoticeLevel},
     models::{DownloadRow, DownloadStatus},
     settings::FileExists,
-    util::{human_bytes, now},
+    util::{human_bytes, now, space_shortage},
 };
 
 const TEMP_SUFFIX: &str = "rlpart";
@@ -95,12 +95,12 @@ async fn execute(engine: &Engine, id: i64, live: &LiveDownload) -> Result<Outcom
 
     // Debrid links can expire between runs: on 401/403 resolve once more before giving up.
     let probe = {
-        let connection = Connection { client: &client, headers: &resolved.headers, read_timeout };
-        match cancellable(&cancel, connection.probe(&resolved.url)).await? {
+        let connection = Connection { client: &client, read_timeout };
+        match cancellable(&cancel, connection.probe(&resolved.url, &resolved.headers, resolved.reach)).await? {
             Err(TransferError::Forbidden(_)) if !resolved.is_direct() => {
                 resolved = cancellable(&cancel, resolve::resolve(engine, &download)).await??;
-                let connection = Connection { client: &client, headers: &resolved.headers, read_timeout };
-                cancellable(&cancel, connection.probe(&resolved.url)).await??
+                let connection = Connection { client: &client, read_timeout };
+                cancellable(&cancel, connection.probe(&resolved.url, &resolved.headers, resolved.reach)).await??
             }
             other => other?,
         }
@@ -143,7 +143,7 @@ async fn execute(engine: &Engine, id: i64, live: &LiveDownload) -> Result<Outcom
 
     let size = probe.size.or(resolved.size);
     if let Some(size) = size {
-        check_disk_space(&dir, size.saturating_sub(download.downloaded.max(0) as u64))?;
+        check_disk_space(engine, &dir, size.saturating_sub(download.downloaded.max(0) as u64))?;
     }
 
     let temp_path = dir.join(format!("{filename}.{id}.{TEMP_SUFFIX}"));
@@ -202,7 +202,7 @@ async fn execute(engine: &Engine, id: i64, live: &LiveDownload) -> Result<Outcom
         None => settings.downloads.connections,
     };
     let options = TransferOptions {
-        connection: Connection { client: &client, headers: &resolved.headers, read_timeout },
+        connection: Connection { client: &client, read_timeout },
         max_connections,
         limiter: &engine.limiter,
         live,
@@ -318,12 +318,15 @@ pub(super) async fn create_dir(dir: &Path) -> Result<(), TaskError> {
         .map_err(|e| TaskError::Fatal(format!("cannot create folder {}: {e}", dir.display())))
 }
 
-pub(super) fn check_disk_space(dir: &Path, needed: u64) -> Result<(), TaskError> {
+/// Checks that a file fits on the disk it goes to, which may not be the one the disk guard watches.
+/// Tried again later like a network error: space comes back when other files are moved or deleted.
+pub(super) fn check_disk_space(engine: &Engine, dir: &Path, needed: u64) -> Result<(), TaskError> {
+    let reserve = engine.settings.get().storage.min_free_mib.saturating_mul(1024 * 1024);
     match fs4::available_space(dir) {
-        Ok(free) if free < needed => Err(TaskError::Fatal(format!(
-            "not enough disk space: {} needed, {} free",
-            human_bytes(needed),
-            human_bytes(free)
+        Ok(free) if free < needed.saturating_add(reserve) => Err(TaskError::Transient(format!(
+            "not enough disk space in {}: {}",
+            dir.display(),
+            space_shortage(needed, free, reserve)
         ))),
         _ => Ok(()),
     }
@@ -449,7 +452,7 @@ async fn settle(
     };
     let cause = match update.status {
         Some(DownloadStatus::Failed) => Some(lifecycle::Settled::Failed),
-        Some(DownloadStatus::Completed | DownloadStatus::Skipped) => Some(lifecycle::Settled::Other),
+        Some(DownloadStatus::Completed | DownloadStatus::Skipped) => Some(lifecycle::Settled::Done),
         _ => None,
     };
     db::downloads::update(&engine.db, id, update).await?;

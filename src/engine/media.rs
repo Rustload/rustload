@@ -397,7 +397,7 @@ pub(super) async fn download(
     task::create_dir(&work).await?;
     let known_size = db::downloads::get(&engine.db, download.id).await?.and_then(|d| d.size).map(|s| s.max(0) as u64);
     if let Some(size) = known_size {
-        task::check_disk_space(&dir, size.saturating_sub(download.downloaded.max(0) as u64))?;
+        task::check_disk_space(engine, &dir, size.saturating_sub(download.downloaded.max(0) as u64))?;
     }
 
     db::downloads::update(

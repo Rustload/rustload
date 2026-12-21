@@ -1,10 +1,12 @@
 //! SQLite storage. Each submodule owns the queries of one table.
 
 pub mod accounts;
+pub mod arr;
 pub mod categories;
 pub mod downloads;
 pub mod media;
 pub mod packages;
+pub mod plugins;
 pub mod stats;
 pub mod users;
 
@@ -89,8 +91,10 @@ pub async fn reorder_in(conn: &mut SqliteConnection, table: Table, ids: &[i64]) 
         sqlx::query(AssertSqlSafe(sql.clone())).bind(index as i64).bind(id).execute(&mut *conn).await?;
     }
     let offset = ids.len() as i64;
+    // The history has no order of its own: moving a package must not rewrite it all.
+    let scope = if matches!(table, Table::Packages) { " AND finished_at IS NULL" } else { "" };
     let sql = format!(
-        "UPDATE {0} SET position = position + ? WHERE id NOT IN (SELECT value FROM json_each(?))",
+        "UPDATE {} SET position = position + ? WHERE id NOT IN (SELECT value FROM json_each(?)){scope}",
         table.name()
     );
     sqlx::query(AssertSqlSafe(sql)).bind(offset).bind(serde_json::to_string(ids)?).execute(conn).await?;

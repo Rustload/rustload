@@ -25,8 +25,9 @@ pub enum Settled {
     /// Checksum verification failed files (counted as they were rejected): report them like
     /// [`Self::Failed`].
     Rejected,
-    /// Completed, skipped or removed.
-    Other,
+    /// Completed or skipped.
+    Done,
+    Removed,
 }
 
 /// Called whenever a file reaches a final state (completed, skipped, failed) or is removed.
@@ -36,6 +37,10 @@ pub async fn on_file_settled(engine: &Engine, package_id: i64, cause: Settled) -
     }
     let Some(package) = db::packages::get(&engine.db, package_id).await? else { return Ok(()) };
     if package.stage != Stage::Download {
+        return Ok(());
+    }
+    // Asked for every file: reading all the rows each time makes a package of thousands quadratic.
+    if db::downloads::any_unsettled(&engine.db, package_id).await? {
         return Ok(());
     }
     let files = db::downloads::list_by_package(&engine.db, package_id).await?;
@@ -55,8 +60,7 @@ pub async fn on_file_settled(engine: &Engine, package_id: i64, cause: Settled) -
         return Ok(());
     }
 
-    let pending = files.iter().any(|f| f.status != DownloadStatus::Failed && !f.status.is_done());
-    if !pending && cause != Settled::Other {
+    if cause != Settled::Removed {
         // Nothing left to try: the package stays in the queue, failed, until the user acts.
         let reason = files
             .iter()
@@ -130,13 +134,14 @@ pub async fn report_failure(engine: &Engine, package: &PackageRow, reason: &str,
     dispatch(engine, package, event, Some(reason)).await;
 }
 
-/// Sends notifications and runs the user hook for a package event.
+/// Sends notifications, runs the user hook and tells the plugins for a package event.
 async fn dispatch(engine: &Engine, package: &PackageRow, event: NotificationEvent, error: Option<&str>) {
     let files = db::downloads::list_by_package(&engine.db, package.id).await.unwrap_or_default();
     let size: i64 = files.iter().filter_map(|f| f.size).sum();
     let message = Message::for_package(event, &package.name, size.max(0) as u64, error);
     let settings = engine.settings.get();
     engine.notifier.send(&settings.notifications.targets, event, message);
+    engine.plugins.package_event(package, &files, event, error).await;
 
     let command = match event {
         NotificationEvent::PackageFinished => &settings.hooks.package_finished,
@@ -151,19 +156,7 @@ async fn dispatch(engine: &Engine, package: &PackageRow, event: NotificationEven
 /// Fires `queue_finished` when nothing is left to do automatically (paused and failed packages
 /// wait for the user and do not count).
 async fn check_queue_finished(engine: &Engine) {
-    let Ok(queue) = db::packages::list_queue(&engine.db).await else { return };
-    let ids: Vec<i64> = queue.iter().map(|p| p.id).collect();
-    let Ok(files) = db::downloads::list_by_packages(&engine.db, &ids).await else { return };
-    let pending = queue.iter().filter(|p| !p.paused).any(|p| match p.stage {
-        Stage::Remote => p.error.is_none(),
-        Stage::Extract | Stage::Verify => true,
-        Stage::Done => false,
-        Stage::Download => files.get(&p.id).is_some_and(|f| {
-            f.iter().any(|f| {
-                matches!(f.status, DownloadStatus::Queued | DownloadStatus::Resolving | DownloadStatus::Downloading)
-            })
-        }),
-    });
+    let Ok(pending) = db::packages::any_pending(&engine.db).await else { return };
     if !pending {
         tracing::info!("queue finished");
         engine.events.notice(Notice::new(NoticeLevel::Info, "queue_finished", "All downloads are finished"));

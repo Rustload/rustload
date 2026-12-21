@@ -2,7 +2,7 @@
 
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
 };
 use serde::{Deserialize, Serialize};
@@ -15,7 +15,9 @@ use crate::{
         self, Table,
         categories::{CategoryInput, normalize_extensions},
     },
-    engine::storage::{category_path, config_folder_error, folder_path, in_config_dir, missing_mount, rule},
+    engine::storage::{
+        self, category_path, check_rules, config_folder_error, folder_path, in_config_dir, missing_mount,
+    },
     error::{ApiError, ApiResult, OrNotFound},
     models::CategoryRow,
 };
@@ -30,6 +32,8 @@ pub struct CategoryView {
     is_default: bool,
     position: i64,
     pattern: String,
+    kind: String,
+    layout: String,
     /// The folder is outside the download root and does not exist (see [`missing_mount`]).
     missing: bool,
 }
@@ -46,6 +50,8 @@ async fn view(state: &AppState, row: CategoryRow) -> CategoryView {
         is_default: row.is_default,
         position: row.position,
         pattern: row.pattern,
+        kind: row.kind,
+        layout: row.layout,
     }
 }
 
@@ -71,19 +77,10 @@ pub struct CategoryBody {
     is_default: bool,
     #[serde(default)]
     pattern: String,
-}
-
-/// Longest rule accepted.
-const MAX_PATTERN_LEN: usize = 500;
-
-/// The reason only: the full message of a syntax error draws the rule with a caret over lines.
-fn rule_error(error: &regex::Error) -> String {
-    match error {
-        regex::Error::Syntax(message) => {
-            message.lines().last().unwrap_or_default().trim().trim_start_matches("error: ").to_owned()
-        }
-        _ => "it is too complex".into(),
-    }
+    #[serde(default)]
+    kind: String,
+    #[serde(default)]
+    layout: String,
 }
 
 impl CategoryBody {
@@ -92,27 +89,37 @@ impl CategoryBody {
         if name.is_empty() {
             return Err(ApiError::bad_request("INVALID_CATEGORY", "the category name is required"));
         }
-        let pattern = self.pattern.trim().to_owned();
-        if pattern.chars().count() > MAX_PATTERN_LEN {
-            return Err(ApiError::bad_request("INVALID_PATTERN", "the rule is too long"));
-        }
-        if !pattern.is_empty()
-            && let Err(error) = rule(&pattern)
-        {
-            return Err(ApiError::bad_request("INVALID_PATTERN", format!("invalid rule: {}", rule_error(&error))));
-        }
         let folder = folder_path(&config.download_root, &self.path);
         if in_config_dir(config, &folder).await {
             return Err(ApiError::bad_request("CONFIG_FOLDER", config_folder_error(&folder)));
         }
-        Ok(CategoryInput {
+        let input = CategoryInput {
             name,
             path: self.path.trim().to_owned(),
             extensions: normalize_extensions(&self.extensions),
             is_default: self.is_default,
-            pattern,
-        })
+            pattern: self.pattern.trim().to_owned(),
+            kind: self.kind,
+            layout: self.layout.trim().to_owned(),
+        };
+        check_rules(&input).map_err(|error| ApiError::bad_request(error.code, error.message))?;
+        Ok(input)
     }
+}
+
+#[derive(Deserialize)]
+pub struct PreviewQuery {
+    name: String,
+}
+
+/// Where a download with this name would go.
+pub async fn preview(State(state): State<AppState>, Query(query): Query<PreviewQuery>) -> ApiResult<Json<Value>> {
+    let categories = db::categories::list(state.db()).await?;
+    let subject = storage::Subject { name: query.name.trim(), texts: Vec::new(), files: vec![query.name.trim()] };
+    let subfolder = state.engine.settings.get().storage.create_subfolder;
+    let (category, dir) =
+        storage::destination(&state.config.download_root, &categories, None, &subject, subfolder).await;
+    Ok(Json(json!({ "category_id": category.map(|c| c.id), "path": dir.to_string_lossy() })))
 }
 
 pub async fn create(State(state): State<AppState>, Json(body): Json<CategoryBody>) -> ApiResult<Json<CategoryView>> {

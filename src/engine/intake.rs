@@ -1,7 +1,7 @@
 //! Adding work: link lists, magnets and `.torrent` files. Shared by the API, the watch folder,
 //! and Click'n'Load.
 
-use std::time::Duration;
+use std::{collections::HashSet, time::Duration};
 
 use serde::Deserialize;
 
@@ -13,8 +13,9 @@ use super::{
     naming, remote,
 };
 use crate::{
-    db::{self, downloads::NewDownload, packages::NewPackage},
+    db::{self, arr::ArrLink, downloads::NewDownload, packages::NewPackage},
     debrid::{AccountHandle, DebridError},
+    fetch::Reach,
     hosters::FolderListing,
     media::{MediaOptions, MediaOptionsPatch, detect_str},
     models::{DownloadStatus, PackageRow, SourceKind, Stage},
@@ -39,6 +40,9 @@ pub struct AddOptions {
     /// requested from them. Only set by Click'n'Load.
     #[serde(skip)]
     pub hold_checks: bool,
+    /// Set when Sonarr, Radarr... sent the magnet or torrent (see [`super::arr`]).
+    #[serde(skip)]
+    pub arr: Option<ArrLink>,
     /// Options of media links (YouTube...); missing fields use the settings defaults.
     pub media: Option<MediaOptionsPatch>,
 }
@@ -55,6 +59,7 @@ impl AddOptions {
             archive_password: package.archive_password.clone(),
             paused: None,
             hold_checks: false,
+            arr: None,
             media: package.media_options().map(MediaOptionsPatch::from),
         }
     }
@@ -116,23 +121,24 @@ pub struct ParsedLinks {
 
 pub fn parse_links(text: &str) -> ParsedLinks {
     let mut parsed = ParsedLinks::default();
+    let mut seen = HashSet::new();
     for token in text.split_whitespace() {
         let token =
             token.trim_matches(|c: char| matches!(c, '"' | '\'' | '<' | '>' | ',' | ';' | '(' | ')' | '[' | ']'));
         let lower = token.to_ascii_lowercase();
         if lower.starts_with("magnet:?") {
-            if !parsed.magnets.iter().any(|m| m == token) {
+            if seen.insert(token.to_owned()) {
                 parsed.magnets.push(token.to_owned());
             }
         } else if (lower.starts_with("http://") || lower.starts_with("https://"))
             && url::Url::parse(token).is_ok()
-            && !parsed.http.iter().any(|l| l == token)
+            && seen.insert(token.to_owned())
         {
             parsed.http.push(token.to_owned());
         } else if token.len() == 40 && token.chars().all(|c| c.is_ascii_hexdigit()) {
             // A bare BitTorrent info-hash.
             let magnet = format!("magnet:?xt=urn:btih:{}", token.to_ascii_lowercase());
-            if !parsed.magnets.contains(&magnet) {
+            if seen.insert(magnet.clone()) {
                 parsed.magnets.push(magnet);
             }
         }
@@ -174,7 +180,7 @@ pub async fn add_links(engine: &Engine, links: &[String], options: &AddOptions) 
     let mut downloads = Vec::new();
     let mut folder_name = None;
     for url in links {
-        if let Some(listing) = expand_folder(engine, url).await {
+        if let Some(listing) = expand_folder(engine, url, hold).await {
             folder_name = folder_name.or(listing.name);
             downloads.extend(listing.entries.into_iter().map(|entry| NewDownload {
                 host: url_host(&entry.url),
@@ -336,7 +342,10 @@ async fn add_transfer(
     }
     package.remote_account_id = Some(account.id);
     package.remote_id = Some(remote_id);
-    let id = db::packages::insert(&engine.db, &package).await?;
+    let id = match &options.arr {
+        Some(link) => db::packages::insert_linked(&engine.db, &package, link).await?,
+        None => db::packages::insert(&engine.db, &package).await?,
+    };
     engine.events.queue_changed();
     engine.wake();
     Ok(id)
@@ -351,11 +360,17 @@ async fn read_playlist(engine: &Engine, link: &str) -> Option<Playlist> {
 }
 
 /// Lists the files of a folder link handled by a hoster plugin. Failures keep the link as is:
-/// the error then shows up on the file.
-async fn expand_folder(engine: &Engine, link: &str) -> Option<FolderListing> {
+/// the error then shows up on the file. The links of a held package only make requests to known
+/// hosters, not to the servers a web page chose.
+async fn expand_folder(engine: &Engine, link: &str, hold: bool) -> Option<FolderListing> {
     let hoster = engine.hosters.find(link)?;
+    if hold && hoster.reach() == Reach::Any {
+        return None;
+    }
     let url = url::Url::parse(link).ok()?;
-    match tokio::time::timeout(EXPAND_TIMEOUT, hoster.expand(engine.download_client().public(), &url)).await {
+    match tokio::time::timeout(EXPAND_TIMEOUT, hoster.expand(engine.download_client().reaching(hoster.reach()), &url))
+        .await
+    {
         Ok(Ok(listing)) => listing.filter(|l| !l.entries.is_empty()),
         Ok(Err(error)) => {
             tracing::warn!("cannot list folder {link}: {error}");

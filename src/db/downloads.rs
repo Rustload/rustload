@@ -332,3 +332,14 @@ pub async fn claim(db: &Db, id: i64) -> Result<bool> {
     .await?;
     Ok(result.rows_affected() == 1)
 }
+
+/// Whether files of a package are still to be downloaded.
+pub async fn any_unsettled(db: &Db, package_id: i64) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM downloads
+         WHERE package_id = ? AND status IN ('queued', 'resolving', 'downloading', 'paused'))",
+    )
+    .bind(package_id)
+    .fetch_one(db)
+    .await?)
+}

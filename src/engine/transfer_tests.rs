@@ -16,7 +16,7 @@ use axum::{
     extract::{Request, State},
     http::{StatusCode, header},
     middleware::{self, Next},
-    response::{IntoResponse, Response},
+    response::{IntoResponse, Redirect, Response},
     routing::get,
 };
 use reqwest::header::HeaderMap;
@@ -26,9 +26,13 @@ use tower_http::services::ServeDir;
 use super::{
     limiter::RateLimiter,
     live::{LiveRegistry, segment_map},
-    transfer::{Connection, Transfer, TransferOptions},
+    transfer::{Connection, Probe, Transfer, TransferOptions},
 };
-use crate::{fetch::DownloadClient, settings::Settings};
+use crate::{
+    fetch::{DownloadClient, Reach},
+    settings::Settings,
+    testing,
+};
 
 const SIZE: usize = 8 * 1024 * 1024;
 const MIN_SPLIT: u64 = 1024 * 1024;
@@ -56,10 +60,7 @@ async fn start_server(dir: &Path, throttle: Option<Throttle>) -> SocketAddr {
         let active = Arc::new(AtomicU32::new(0));
         app = app.layer(middleware::from_fn_with_state((active, throttle), limit_connections));
     }
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    addr
+    testing::spawn(app).await
 }
 
 /// Answers 429 above the limit of simultaneous requests and streams bodies slowly.
@@ -108,28 +109,33 @@ fn fixture() -> (tempfile::TempDir, Vec<u8>) {
 
 struct Harness {
     client: DownloadClient,
-    headers: HeaderMap,
     limiter: RateLimiter,
     registry: LiveRegistry,
 }
 
 impl Harness {
     fn new() -> Self {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        testing::install_tls();
         Self {
             client: DownloadClient::new(&Settings::default()).unwrap(),
-            headers: HeaderMap::new(),
             limiter: RateLimiter::new(None),
             registry: LiveRegistry::default(),
         }
     }
 
     fn connection(&self) -> Connection<'_> {
-        Connection { client: &self.client, headers: &self.headers, read_timeout: Duration::from_secs(10) }
+        Connection { client: &self.client, read_timeout: Duration::from_secs(10) }
+    }
+
+    async fn probe(&self, url: &str) -> Probe {
+        self.connection().probe(url, &HeaderMap::new(), Reach::Any).await.unwrap()
     }
 
     async fn download(&self, url: &str, temp: &Path, connections: u32) -> (Transfer, u64) {
-        let probe = self.connection().probe(url).await.unwrap();
+        self.fetch(self.probe(url).await, temp, connections).await
+    }
+
+    async fn fetch(&self, probe: Probe, temp: &Path, connections: u32) -> (Transfer, u64) {
         let (transfer, _) = Transfer::open(probe, temp, None, MIN_SPLIT).unwrap();
         let live = self.registry.register(1, 1);
         let options = TransferOptions {
@@ -166,7 +172,7 @@ async fn falls_back_to_one_connection_without_ranges() {
     let addr = start_server(dir.path(), None).await;
     let out = tempfile::tempdir().unwrap();
     let harness = Harness::new();
-    let probe = harness.connection().probe(&format!("http://{addr}/plain/data.bin")).await.unwrap();
+    let probe = harness.probe(&format!("http://{addr}/plain/data.bin")).await;
     assert!(!probe.ranges);
     let (_, size) = harness.download(&format!("http://{addr}/plain/data.bin"), &temp_path(out.path()), 8).await;
     assert_eq!(size, SIZE as u64);
@@ -177,11 +183,9 @@ async fn falls_back_to_one_connection_without_ranges() {
 #[tokio::test]
 async fn recognises_web_pages_whatever_the_case() {
     let page = get(|| async { ([(header::CONTENT_TYPE, "Text/HTML; charset=UTF-8")], "<html></html>") });
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    tokio::spawn(async move { axum::serve(listener, Router::new().route("/page", page)).await.unwrap() });
+    let addr = testing::spawn(Router::new().route("/page", page)).await;
     let harness = Harness::new();
-    let probe = harness.connection().probe(&format!("http://{addr}/page")).await.unwrap();
+    let probe = harness.probe(&format!("http://{addr}/page")).await;
     assert!(probe.is_html());
 }
 
@@ -208,7 +212,7 @@ async fn resumes_an_interrupted_download() {
     let url = format!("http://{addr}/data.bin");
 
     // First run: stop after a short while and keep the resume state.
-    let probe = harness.connection().probe(&url).await.unwrap();
+    let probe = harness.probe(&url).await;
     let (transfer, _) = Transfer::open(probe, &temp, None, MIN_SPLIT).unwrap();
     let live = harness.registry.register(1, 1);
     let options = TransferOptions {
@@ -233,7 +237,7 @@ async fn resumes_an_interrupted_download() {
     drop(transfer);
 
     // Second run picks up where the first stopped.
-    let probe = harness.connection().probe(&url).await.unwrap();
+    let probe = harness.probe(&url).await;
     let (transfer, already) = Transfer::open(probe, &temp, Some(state.clone()), MIN_SPLIT).unwrap();
     assert_eq!(already, state.downloaded());
     let live = harness.registry.register(2, 1);
@@ -247,4 +251,29 @@ async fn resumes_an_interrupted_download() {
     transfer.run(&options, &CancellationToken::new()).await.unwrap();
     assert_eq!(live.downloaded.load(Ordering::Relaxed), SIZE as u64 - already);
     assert_eq!(std::fs::read(&temp).unwrap(), data);
+}
+
+/// The site of a hoster sends to its storage, which refuses requests with foreign credentials.
+#[tokio::test]
+async fn keeps_credentials_from_the_storage_a_site_redirects_to() {
+    async fn refuse_credentials(request: Request, next: Next) -> Response {
+        if request.headers().contains_key(header::AUTHORIZATION) {
+            return StatusCode::BAD_REQUEST.into_response();
+        }
+        next.run(request).await
+    }
+    let (dir, data) = fixture();
+    let files =
+        Router::new().fallback_service(ServeDir::new(dir.path())).layer(middleware::from_fn(refuse_credentials));
+    let target = format!("http://{}/data.bin", testing::spawn(files).await);
+    let site = Router::new().route("/file", get(|| async move { Redirect::temporary(&target) }));
+    let url = format!("http://{}/file", testing::spawn(site).await);
+
+    let harness = Harness::new();
+    let mut headers = HeaderMap::new();
+    headers.insert(header::AUTHORIZATION, "Bearer s3cret".parse().unwrap());
+    let probe = harness.connection().probe(&url, &headers, Reach::Any).await.unwrap();
+    let out = tempfile::tempdir().unwrap();
+    assert_eq!(harness.fetch(probe, &temp_path(out.path()), 4).await.1, SIZE as u64);
+    assert_eq!(std::fs::read(temp_path(out.path())).unwrap(), data);
 }

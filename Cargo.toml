@@ -6,7 +6,7 @@ rust-version = "1.94"
 description = "Fast, lightweight, self-hosted download manager with debrid support"
 license = "MIT"
 repository = "https://github.com/rustload/rustload"
-homepage = "https://github.com/rustload/rustload"
+homepage = "https://rustload.github.io/rustload/"
 readme = "README.md"
 keywords = ["download-manager", "debrid", "downloader", "self-hosted"]
 categories = ["command-line-utilities", "web-programming::http-server"]
@@ -35,6 +35,7 @@ percent-encoding = "2"
 rand = "0.10"
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "stream", "json", "form", "query", "multipart", "charset", "socks"] }
+rquickjs = { version = "0.15", default-features = false, features = ["std", "futures"] }
 rust-embed = "8"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 serde = { version = "1", features = ["derive"] }

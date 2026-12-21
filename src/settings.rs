@@ -36,12 +36,24 @@ pub struct Settings {
 pub struct General {
     /// `""` follows the browser language.
     pub language: String,
+    /// `dark`, `light`, or `system` to follow the device.
     pub theme: String,
+    /// Look of the interface in each of the two, one of [`LIGHT_VARIANTS`] and [`DARK_VARIANTS`].
+    pub light_variant: String,
+    pub dark_variant: String,
 }
+
+pub const LIGHT_VARIANTS: [&str; 3] = ["rust", "cobalt", "verdigris"];
+pub const DARK_VARIANTS: [&str; 3] = ["ember", "abyss", "violet"];
 
 impl Default for General {
     fn default() -> Self {
-        Self { language: String::new(), theme: "system".into() }
+        Self {
+            language: String::new(),
+            theme: "system".into(),
+            light_variant: LIGHT_VARIANTS[0].into(),
+            dark_variant: DARK_VARIANTS[0].into(),
+        }
     }
 }
 
@@ -311,6 +323,14 @@ pub struct Integrations {
     pub api_key: String,
     /// Serve Prometheus metrics on `/metrics`.
     pub metrics: bool,
+    pub arr: Arr,
+}
+
+/// Sonarr, Radarr, Lidarr and Prowlarr using Rustload as their download client (see `api::arr`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Arr {
+    pub enabled: bool,
 }
 
 /// Telegram bot receiving links and commands (see `integrations::telegram`).
@@ -420,6 +440,12 @@ impl Settings {
         }
         if !matches!(self.general.theme.as_str(), "dark" | "light" | "system") {
             return Err("general.theme must be `dark`, `light` or `system`".into());
+        }
+        if !LIGHT_VARIANTS.contains(&self.general.light_variant.as_str()) {
+            return Err(format!("general.light_variant must be one of {}", LIGHT_VARIANTS.join(", ")));
+        }
+        if !DARK_VARIANTS.contains(&self.general.dark_variant.as_str()) {
+            return Err(format!("general.dark_variant must be one of {}", DARK_VARIANTS.join(", ")));
         }
 
         self.postprocess.passwords =

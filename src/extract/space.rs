@@ -4,7 +4,7 @@
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use super::ExtractError;
-use crate::util::human_bytes;
+use crate::util::{human_bytes, space_shortage};
 
 /// Fast disks write a few hundred MiB in this time, less than the space usually kept free.
 const WATCH_INTERVAL: Duration = Duration::from_millis(200);
@@ -29,16 +29,9 @@ impl SpaceGuard {
     /// Refuses content that does not fit, before anything is written.
     pub fn admit(&self, needed: u64) -> Result<(), ExtractError> {
         match (self.free)() {
-            Some(free) if needed > free.saturating_sub(self.min_free) => Err(ExtractError::NoSpace(format!(
-                "{} needed, {} free{}",
-                human_bytes(needed),
-                human_bytes(free),
-                if self.min_free > 0 {
-                    format!(" of which {} are kept free", human_bytes(self.min_free))
-                } else {
-                    String::new()
-                }
-            ))),
+            Some(free) if needed > free.saturating_sub(self.min_free) => {
+                Err(ExtractError::NoSpace(space_shortage(needed, free, self.min_free)))
+            }
             _ => Ok(()),
         }
     }

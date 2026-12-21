@@ -66,6 +66,11 @@ impl EventBus {
         self.tx.subscribe()
     }
 
+    /// Whether an interface is connected.
+    pub fn is_watched(&self) -> bool {
+        self.tx.receiver_count() > 0
+    }
+
     pub fn emit(&self, name: &'static str, data: impl Serialize) {
         let data = serde_json::to_value(data).unwrap_or(Value::Null);
         // Sending only fails when nobody listens, which is fine.
