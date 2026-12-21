@@ -57,7 +57,7 @@ The key is the one in *Settings › Integrations*; regenerating it disconnects t
 | GET | `/api/system` | – | `System` |
 | POST | `/api/queue/pause` | – | `System` (global pause: active downloads stop, nothing new starts) |
 | POST | `/api/queue/resume` | – | `System` |
-| POST | `/api/extraction/7zip/install` | – | `System` once 7-Zip 26.04 (`7z.exe` and `7z.dll`, RAR support included) is installed in `<config>/bin` (session only, Windows). The official installer and the standalone `7zr.exe` that unpacks it come from 7-Zip's GitHub releases and are checked against SHA-256 checksums pinned in Rustload. `409 UPDATE_IN_PROGRESS`, `400 UNSUPPORTED_PLATFORM` (other systems: use their package manager), `502 INSTALL_FAILED` |
+| POST | `/api/extraction/7zip/install` | – | `System` once 7-Zip 26.06 (`7z.exe` and `7z.dll`, RAR support included) is installed in `<config>/bin` (session only, Windows). The official installer and the standalone `7zr.exe` that unpacks it come from 7-Zip's GitHub releases and are checked against SHA-256 checksums pinned in Rustload. `409 UPDATE_IN_PROGRESS`, `400 UNSUPPORTED_PLATFORM` (other systems: use their package manager), `502 INSTALL_FAILED` |
 | GET | `/api/health` | – | `{ status: "ok", version }` — **public**, no authentication. `503 { status: "error", version, error, code: "UNHEALTHY" }` when the database does not answer |
 
 ```ts
