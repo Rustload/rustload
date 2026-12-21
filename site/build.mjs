@@ -30,10 +30,10 @@ const anchor = (text) =>
     .replace(/\s/g, '-')
 
 /** Code with one element per line, so that a long one wraps under its own indent. The line break stays in it, to be copied.
- *  An address breaks after a “/” first. */
-const byLine = (code) => code.replace(/(?<!<)\/(?=\w)/g, '/<wbr>').replace(/^( *).*(\n|$)/gm, (line, indent) => line && `<span${indent && ` style="--in: ${indent.length}"`}>${line}</span>`)
+ *  An address breaks after a “/” first. Comments aligned far to the right would leave no room on a phone. */
+const byLine = (code) => code.replace(/(?<!<)\/(?=\w)/g, '/<wbr>').replace(/^( *).*(\n|$)/gm, (line, indent) => line && `<span${indent && ` style="--in: ${Math.min(indent.length, 12)}"`}>${line}</span>`)
 
-const inFrench = (file) => (file.endsWith('README.md') ? file.replace('.md', '.fr.md') : file.replace('docs/', 'docs/fr/'))
+const inFrench = (file) => (file.startsWith('docs/') ? file.replace('docs/', 'docs/fr/') : file.replace('.md', '.fr.md'))
 
 const marked = new Marked()
 const files = new Map()
@@ -59,11 +59,10 @@ function pagesIn(lang) {
   const n = LANGS.indexOf(lang)
   const base = lang === 'fr' ? 'fr/' : ''
   const pages = groups.flatMap((group) => group.pages).map((page) => {
-    if (n && page.english) return { ...page, lang, title: page.title[n], about: page.about[n], elsewhere: `../${page.slug}.html` }
     const file = n ? inFrench(page.file) : page.file
     const { intro, sections } = cut(file)
     const english = cut(page.file).sections
-    if (page.sections && english.length !== sections.length) {
+    if (english.length !== sections.length) {
       throw new Error(`${file} has ${sections.length} sections, ${page.file} has ${english.length}`)
     }
     // Sections are named in English, and at the same place in both files.
@@ -136,9 +135,9 @@ marked.use({
       }
       return `<div class="code"><button type="button" class="copy">${words[current.lang].copy}</button><pre>${byLine(escape(text))}</pre></div>\n`
     },
-    // A long name may break after a “_”, not anywhere.
+    // A long name or address breaks after a “_” or a “/” first.
     codespan({ text }) {
-      return `<code>${escape(text).replace(/_(?=\w)/g, '_<wbr>')}</code>`
+      return `<code>${escape(text).replace(/[_/](?=[\w:])/g, '$&<wbr>')}</code>`
     },
     table(token) {
       const inline = (cell) => this.parser.parseInline(cell.tokens)
@@ -172,15 +171,13 @@ function write(path, page) {
   writeFileSync(join(OUT, 'docs', path), template.replace(/{{(\w+)}}/g, (_, name) => values[name] ?? ''))
 }
 
-const link = (page) => (page.elsewhere ? page.elsewhere : `${page.slug}.html`)
-
 function menu(lang, slug) {
   let i = 0
   return groups
     .map((group) => {
       const links = group.pages.map(() => {
         const page = pages[lang][i++]
-        return `<a href="${link(page)}"${page.slug === slug ? ' aria-current="page"' : ''}>${escape(page.title)}</a>`
+        return `<a href="${page.slug}.html"${page.slug === slug ? ' aria-current="page"' : ''}>${escape(page.title)}</a>`
       })
       return `<p>${group.title[LANGS.indexOf(lang)]}</p>\n${links.join('\n')}`
     })
@@ -210,7 +207,7 @@ for (const lang of LANGS) {
   const base = lang === 'fr' ? 'fr/' : ''
   /** One entry per heading, for the search: [address, page, heading, text]. */
   const index = []
-  const written = pages[lang].filter((page) => !page.elsewhere)
+  const written = pages[lang]
 
   written.forEach((page, i) => {
     current = page
@@ -241,7 +238,7 @@ for (const lang of LANGS) {
       before: near(written[i - 1], 'before'),
       after: near(written[i + 1], 'after'),
       edit: `${SOURCE}/edit/main/${page.file}`,
-      otherPage: lang === 'fr' ? `../${page.slug}.html` : `fr/${page.english ? '' : `${page.slug}.html`}`,
+      otherPage: lang === 'fr' ? `../${page.slug}.html` : `fr/${page.slug}.html`,
     })
   })
 
@@ -249,8 +246,7 @@ for (const lang of LANGS) {
   const lists = groups.map((group) => {
     const items = group.pages.map(() => {
       const page = pages[lang][i++]
-      const note = page.elsewhere ? ` ${w.inEnglish}` : ''
-      return `<li><a href="${link(page)}">${escape(page.title)}</a> ${escape(page.about)}${note}</li>`
+      return `<li><a href="${page.slug}.html">${escape(page.title)}</a> ${escape(page.about)}</li>`
     })
     return `<h2>${group.title[LANGS.indexOf(lang)]}</h2><ul class="pages">${items.join('')}</ul>`
   })

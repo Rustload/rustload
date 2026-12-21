@@ -80,4 +80,4 @@ RUSTLOAD_CONFIG_DIR=./config RUSTLOAD_DOWNLOAD_DIR=./downloads ./target/release/
 ```
 
 Pour l’image Docker : `docker buildx build --platform linux/amd64,linux/arm64 -t rustload .`
-[CONTRIBUTING.md](../../CONTRIBUTING.md) décrit le travail sur le code (en anglais).
+[CONTRIBUTING.fr.md](../../CONTRIBUTING.fr.md) décrit le travail sur le code.

@@ -572,7 +572,7 @@ téléchargements en JavaScript, préférez un [plugin](plugins.md).
 
 ## API et outils
 
-L’API REST est décrite dans [API.md](../API.md) (en anglais). Les outils s’identifient avec l’en-tête
+L’API REST est décrite dans [API.md](API.md). Les outils s’identifient avec l’en-tête
 `X-Api-Key` ; la clé est affichée, et peut être remplacée, dans *Paramètres › Connexions*. Elle permet
 d’ajouter et de gérer des téléchargements et de lire la file, les dossiers, l’historique et le journal,
 mais pas de changer les paramètres, les dossiers, les comptes ou les notifications, réservés à une personne
@@ -619,7 +619,7 @@ scrape_configs:
       - targets: ["rustload:8800"]
 ```
 
-La liste des métriques est dans [API.md](../API.md#monitoring--get-metrics).
+La liste des métriques est dans [API.md](API.md#surveillance--get-metrics).
 
 ## Reverse proxy
 

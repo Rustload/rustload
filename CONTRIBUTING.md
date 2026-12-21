@@ -36,8 +36,8 @@ pnpm build
 ```
 
 The [site](https://rustload.github.io/rustload/) is in `site/`: the home page, and the
-documentation built from the Markdown files of `docs/`, with their French version in `docs/fr/`. Change
-both: `docs/fr/configuration.md` has the same sections in the same order. A new section must be put on a
+documentation built from the Markdown files of `docs/`, with their French version in `docs/fr/`
+(and `CONTRIBUTING.fr.md`). Change both: `docs/fr/configuration.md` has the same sections in the same order. A new section must be put on a
 page in `site/pages.mjs`. `cd site && pnpm install && pnpm build` writes it to `site/dist`
 and fails on a broken link.
 
@@ -63,7 +63,7 @@ Dependabot updates are not blocked on it.
 - Errors shown to users must be actionable ("not enough disk space: 4.2 GiB needed, 1.1 GiB free"),
   logs must never contain secrets (API keys, tokens, passwords).
 - New settings need a default, validation in `Settings::validate`, an entry in `docs/API.md` and
-  `docs/configuration.md`, and UI strings in both `web/src/lib/i18n/en.ts` and `fr.ts`.
+  `docs/configuration.md` and in their French version, and UI strings in both `web/src/lib/i18n/en.ts` and `fr.ts`.
 - UI: reuse the primitives in `web/src/lib/components/ui/` and follow `web/DESIGN.md`.
 - Comments explain *why*, not *what*.
 

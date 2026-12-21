@@ -153,7 +153,7 @@ relancer une recherche** (*blocklist and search*).
 ## Sécurité
 
 La clé d’API donne à une application les appels décrits dans
-[API.md](../API.md#sonarr-radarr-lidarr-and-prowlarr--apiv2), et elle permet déjà d’ajouter des
+[API.md](API.md#sonarr-radarr-lidarr-et-prowlarr--apiv2), et elle permet déjà d’ajouter des
 téléchargements par le reste de l’API. La session ouverte avec elle ne donne accès ni à l’interface ni
 aux autres appels, et se ferme quand la clé est remplacée. La clé est demandée même avec
 `RUSTLOAD_AUTH=false`.

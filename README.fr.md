@@ -61,12 +61,12 @@ Les autres façons de l’installer sont dans le [guide d’installation](docs/f
 - **Il prend les liens de partage sans compte** : MEGA, Google Drive, SwissTransfer, Nextcloud, pCloud, Internet Archive, GitHub et d’autres, dossiers entiers compris.
 - **Il télécharge les vidéos** de YouTube et de centaines de sites, avec yt-dlp.
 - **Il finit le travail** : il extrait les archives, vérifie les sommes de contrôle, puis range séries et films dans des dossiers que Jellyfin, Plex et Kodi comprennent.
-- **Il s’adapte à votre installation** : Sonarr et Radarr, Telegram, notifications, horaires et règles de vitesse, scripts, [plugins](docs/fr/plugins.md) et une [API](docs/API.md).
+- **Il s’adapte à votre installation** : Sonarr et Radarr, Telegram, notifications, horaires et règles de vitesse, scripts, [plugins](docs/fr/plugins.md) et une [API](docs/fr/API.md).
 
 Il est écrit en Rust : un seul petit fichier, environ 20 Mo de mémoire. Les hébergeurs gratuits qui demandent un captcha ne sont pas pris en charge : utilisez un débrideur ou un compte premium.
 
 ## En savoir plus
 
-**[Documentation](https://rustload.github.io/rustload/docs/fr/)**, avec une recherche, ou ici : [Réglages](docs/fr/configuration.md) · [Extension de navigateur](extension/README.fr.md) · [Plugins](docs/fr/plugins.md) · [Sonarr et Radarr](docs/fr/sonarr-radarr.md) · [API](docs/API.md) · [Architecture](docs/architecture.md) · [Contribuer](CONTRIBUTING.md) · [Journal des changements](CHANGELOG.md)
+**[Documentation](https://rustload.github.io/rustload/docs/fr/)**, avec une recherche, ou ici : [Réglages](docs/fr/configuration.md) · [Extension de navigateur](extension/README.fr.md) · [Plugins](docs/fr/plugins.md) · [Sonarr et Radarr](docs/fr/sonarr-radarr.md) · [API](docs/fr/API.md) · [Architecture](docs/fr/architecture.md) · [Contribuer](CONTRIBUTING.fr.md) · [Journal des changements](CHANGELOG.md)
 
 <sub>Rustload télécharge ce que vous lui demandez, depuis des services auxquels vous avez accès : respectez le droit d’auteur et leurs conditions d’utilisation. Il n’héberge aucun contenu et n’est affilié ni aux services avec lesquels il fonctionne, ni au Rust Project, ni à la Rust Foundation. Code sous [licence MIT](LICENSE) ; le nom et le logo suivent la [charte](docs/brand/README.md), et les travaux tiers inclus sont listés dans [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).</sub>
