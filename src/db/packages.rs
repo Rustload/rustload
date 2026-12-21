@@ -21,14 +21,17 @@ pub struct NewPackage {
     pub remote_account_id: Option<i64>,
     pub remote_id: Option<String>,
     pub paused: bool,
+    /// Links are not contacted while the package is paused.
+    pub hold_checks: bool,
 }
 
 pub async fn insert(db: &Db, package: &NewPackage) -> Result<i64> {
     let position = next_position(db, Table::Packages).await?;
     let id = sqlx::query_scalar(
         "INSERT INTO packages (name, name_locked, category_id, create_subfolder, extract, delete_archives,
-            archive_password, source_kind, source, stage, remote_account_id, remote_id, paused, position, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+            archive_password, source_kind, source, stage, remote_account_id, remote_id, paused, hold_checks, position,
+            created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
     )
     .bind(&package.name)
     .bind(package.name_locked)
@@ -43,6 +46,7 @@ pub async fn insert(db: &Db, package: &NewPackage) -> Result<i64> {
     .bind(package.remote_account_id)
     .bind(&package.remote_id)
     .bind(package.paused)
+    .bind(package.hold_checks)
     .bind(position)
     .bind(now())
     .fetch_one(db)

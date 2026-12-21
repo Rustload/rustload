@@ -150,6 +150,7 @@ async fn submit(engine: &Engine, links: &str, meta: PackageMeta, headers: &Heade
         name: name.clone(),
         archive_password: meta.passwords.and_then(|p| p.lines().next().map(str::to_owned)),
         paused: Some(engine.settings.get().clicknload.paused),
+        hold_checks: true,
         ..Default::default()
     };
     match intake::add_text(engine, links, &options).await {
@@ -226,6 +227,7 @@ mod tests {
     use cbc::cipher::{BlockModeEncrypt, block_padding::ZeroPadding};
 
     use super::*;
+    use crate::db;
 
     fn encrypt(plain: &str, key: &[u8; 16]) -> String {
         let mut buffer = vec![0u8; plain.len().div_ceil(16) * 16];
@@ -244,6 +246,40 @@ mod tests {
         // Browsers send `+` as spaces in form data.
         let crypted = crypted.replace('+', " ");
         assert_eq!(decrypt(&crypted, &jk).unwrap(), "https://a.com/1\nhttps://b.com/2");
+    }
+
+    /// Any web page can send links: those of a paused package are not requested before the user
+    /// resumes it.
+    #[tokio::test]
+    async fn contacts_received_links_once_resumed() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let requests = Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let count = || requests.load(std::sync::atomic::Ordering::SeqCst);
+        let counter = requests.clone();
+        let app = Router::new().fallback(move || {
+            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            async { ([(header::CONTENT_TYPE, "application/octet-stream")], "data") }
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let server = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let dir = tempfile::tempdir().unwrap();
+        let config = crate::config::Config::for_tests(dir.path());
+        let db = db::open(&config.database_path()).await.unwrap();
+        let settings = Arc::new(crate::settings::SettingsStore::load(db.clone()).await.unwrap());
+        let events = Arc::new(crate::events::EventBus::new());
+        let engine = Engine::new(db, config.into(), settings, events, CancellationToken::new()).await.unwrap();
+
+        let links = format!("http://{server}/file.bin\nhttp://{server}/list.m3u8");
+        submit(&engine, &links, PackageMeta::default(), &HeaderMap::new()).await;
+        let package = db::packages::list_queue(&engine.db).await.unwrap().remove(0);
+        assert!(package.paused);
+        assert!(db::downloads::list_unchecked(&engine.db, 10).await.unwrap().is_empty());
+        assert_eq!(count(), 0);
+
+        engine.resume_package(package.id).await.unwrap();
+        assert_eq!(db::downloads::list_unchecked(&engine.db, 10).await.unwrap().len(), 2);
     }
 
     /// A payload encrypted with another AES implementation (pyca/cryptography).
