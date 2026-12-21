@@ -6,6 +6,68 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A new interface. Downloads grow out of a column of colour and fill their own row; one list shows
+  what moves, what failed, what comes next and what is done, and a click opens the details beside it.
+  One field takes links and searches. Links are checked, dead ones and duplicates left out, pages
+  searched and settings saved without a button to press.
+- Six looks instead of a light and a dark theme: Rust, Cobalt and Verdigris, Ember, Abyss and Violet.
+  *Follow the system* switches between your light and your dark choice.
+- Series and movies sort themselves: a folder can receive one or the other, recognised by the release
+  name, and gets the sub-folders Jellyfin, Plex and Kodi expect (`Severance/Season 02`,
+  `Heat (1995)`). Folders already in the library are reused, even spelled differently.
+- Plugins: one JavaScript file that acts on finished downloads, chooses folders or handles the links of
+  another site, sandboxed. Jellyfin, Emby and Plex are built in and refresh your library, see
+  [docs/plugins.md](docs/plugins.md).
+- Sonarr, Radarr, Lidarr and Prowlarr can use Rustload as their download client, see
+  [docs/sonarr-radarr.md](docs/sonarr-radarr.md).
+- New accounts: Mega-Debrid, Deepbrid, High-Way and put.io.
+- Share links of SwissTransfer, kDrive, pCloud, Nextcloud, ownCloud, the Internet Archive and GitHub
+  releases, without an account.
+- A test field in *Settings › Folders* tells where a name would go.
+- A [download page](https://rustload.github.io/rustload/) that picks the right file, and the
+  [documentation](https://rustload.github.io/rustload/docs/) as a site, with a search,
+  in English and French.
+- `RUSTLOAD_ALLOWED_HOSTS` and `RUSTLOAD_TRUSTED_PROXIES`, see
+  [docs/configuration.md](docs/configuration.md).
+
+### Changed
+
+- Settings go from twelve sections to eight, with rarely used options folded away.
+- A new sign-in page.
+- Release files have plain names without a version (`Rustload-Windows.exe`, `Rustload-macOS.dmg`,
+  `rustload-server-Linux-x86_64.tar.gz`), so `releases/latest/download/<name>` always works.
+- A large package no longer keeps the processor busy: finishing 1,000 small files takes under 3 s of
+  processor time instead of 35 s. The list of a long queue uses a third of the memory it did.
+- A full disk no longer fails a download for good: it is tried again, and the free space to keep
+  applies to every disk, not only the one of the main folder.
+- **With `RUSTLOAD_AUTH=false` behind a reverse proxy**, the public host name must now be listed in
+  `RUSTLOAD_ALLOWED_HOSTS`.
+
+### Security
+
+- A new installation reached from outside the local network asks for a setup code written in the logs.
+- Sign-in attempts are limited behind proxies too, and requests with a foreign `Host` are refused when
+  sign-in is off.
+- The API key can no longer change where files are written, and restoring a backup never replaces the
+  API key, scripts or programs.
+- Links cannot redirect Rustload from the internet to the local network.
+- Extractions stop before they fill the disk; 7-Zip is updated to 26.06.
+- The interface is served with a Content-Security-Policy, secrets stay out of the logs, and the
+  database is readable by its owner only.
+
+### Fixed
+
+- A package named after a file ending with a year lost part of it (`Film.2024.mkv` became `Film.2`).
+- The list could stay out of date when a change arrived while it was being fetched.
+- An account's credentials are no longer sent to the server a link redirects to.
+- One slow or silent file host no longer holds back the check of the other links.
+- Desktop app: the installed `.deb` no longer restarts in a loop when an update comes out, an update that
+  cannot be installed is left to the user instead of tried again, and macOS no longer calls the app
+  damaged.
+- Moving a package no longer rewrites the whole history.
+
 ## [1.1.0] - 2026-10-17
 
 ### Added

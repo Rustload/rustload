@@ -36,11 +36,14 @@ page explains how the pieces fit together, for contributors.
 | `src/engine/` | The download engine (below) |
 | `src/debrid/` | Debrid providers behind the `DebridService` trait, and `DebridManager` (account selection) |
 | `src/hosters/` | Built-in hoster plugins behind the `Hoster` trait |
+| `src/plugins/` | User plugins: JavaScript sandbox, manifest and settings, network rules (below) |
+| `plugins/` | Built-in plugins, embedded in the binary |
 | `src/media/` | Media sites through yt-dlp: site detection, options, child process and output parsing, managed binary |
 | `src/extract/` | Archive detection (volume grouping) and extraction |
+| `src/engine/release.rs` | Reads release names (series, seasons, movies) and makes the folders of a category's layout |
 | `src/checksum.rs` | Hash algorithms, checksum file parsing (`.sfv`, `.md5`, `.sha*`), streaming file hashing |
 | `src/integrations/` | Watch folder, Click'n'Load, notifications, hooks, Telegram bot |
-| `src/api/` | HTTP handlers, authentication, JSON views |
+| `src/api/` | HTTP handlers, authentication, JSON views; `arr.rs` answers Sonarr, Radarr... like a qBittorrent server (`/api/v2`) |
 | `src/net.rs` | Address and host name rules: local or public, trusted networks |
 | `src/fetch.rs` | HTTP client of downloads and link checks (no redirect from the internet to the local network), bounded response bodies |
 | `src/events.rs` | Event bus feeding Server-Sent Events |
@@ -92,17 +95,25 @@ ticker publishes `stats` and `progress` events.
 Media links (and web pages with `media.generic_pages`) take another path, see below.
 
 1. **Resolve** (`resolve.rs`): the account pinned to the file (files of a debrid transfer), then
-   debrid accounts supporting the host in priority order, then a built-in hoster plugin, then the
-   link itself.
+   debrid accounts supporting the host in priority order, then a built-in hoster plugin, then a
+   user plugin, then the link itself.
 2. **Probe**: the first request (`Range: bytes=0-`) tells whether the server supports ranges, the
    size and the file name — and its body is kept to start downloading immediately.
-3. **Folder**: the package folder is resolved once (category, automatic category, sub-folder).
+3. **Folder**: the package folder is resolved once (category, else a user plugin's `organize`, else
+   automatic category; then its layout or the sub-folder).
 4. **Transfer** into `<name>.<id>.rlpart`, with the resume state saved every 10 s.
 5. **Finalize**: rename according to the file-exists policy, then let `lifecycle.rs` move the
    package forward (extraction, history, notifications, hooks).
 
 Errors are classified: *transient* errors are retried with exponential backoff, *fatal* ones fail
 the file, *stopped* puts it back as paused or queued.
+
+### Downloads of Sonarr, Radarr... (`engine/arr.rs`)
+
+A magnet or torrent they send is a regular package with a row in `arr_packages`: the info-hash they
+follow it by and their name for its category. The row changes two things: the package folder is always
+a new one, `<category folder>/<package name>` (created by `arr_package_dir`, never shared, so it can be
+deleted with everything in it), and the package stays listed for them once in the history.
 
 ### Segmented transfer (`engine/transfer.rs`)
 
@@ -142,7 +153,7 @@ never parses yt-dlp's human-readable output: `--print` and `--progress-template`
 machine-readable lines (`[rustload:info]`, `[rustload:progress]`, `[rustload:file]`...), and only
 `ERROR:` lines are read to explain failures, classified as permanent or retryable for the usual
 retry policy. Video and audio streams are downloaded one after the other; `ProgressTracker` adds
-them up into one monotonic counter fed to `LiveDownload`, so the dashboard needs nothing special.
+them up into one monotonic counter fed to `LiveDownload`, so the interface needs nothing special.
 The finished file is moved into place with the regular file-exists policy and name sanitising.
 
 The official yt-dlp builds are PyInstaller bundles whose bootloader starts the real process as a
@@ -180,6 +191,30 @@ Implement `Hoster` in `src/hosters/<name>.rs`: `matches` (cheap URL test), `reso
 optional headers, file name, size, decryptor) and optionally `expand` for folder links. Register it
 in `Hosters::default`. Plugins never touch files; the engine downloads what they return.
 
+- `info` gives link checks the name and size without `resolve`, for services that count or restrict
+  the creation of download links (SwissTransfer, pCloud).
+- `recent::Recent` keeps the description of a folder for a few minutes, as its files are resolved
+  one by one.
+- Requests only reach public addresses, unless `reach` returns `Reach::Any`, for software people host
+  themselves (Nextcloud). That client does not follow redirects.
+- Plugins matching links on any domain come last in the list, and hand the link back with
+  `HosterLink::direct` when the server turns out to be something else.
+
+Keep the address of the API in a field of the plugin or provider: tests replace it with a local
+server (`testing::serve`) answering like the real one.
+
+## User plugins
+
+`src/plugins/` runs JavaScript plugins ([plugins.md](plugins.md)) in QuickJS (`rquickjs`): those
+embedded from `plugins/` and the `.js` files of `<config>/plugins`. Each call (`runtime.rs`) gets a
+thread and an engine of its own, dropped when it ends, so nothing is kept in memory but the sources
+and descriptions; memory, stack, computing time and total time are limited, and a run nobody waits
+for stops. `runtime.js` builds the `ctx` plugins receive from three native functions (`fetch`,
+`log`, `sleep`), the only way out. `network.rs` checks every request and redirect: declared domains
+resolve to public addresses only, while the servers the user typed in `url` settings may be local.
+`mod.rs` keeps the list and the state (table `plugins`), gives the active hosters to
+`Hosters::added`, and is called by `lifecycle.rs` (finished, failed) and `storage.rs` (`organize`).
+
 ## Web interface
 
 `web/` is a Svelte 5 single-page application using hash routes and relative URLs (so it works under
@@ -205,9 +240,9 @@ app, the one allowed to call its commands) asks how it is used, and the choice i
 
 Either way `tray.rs` turns the `stats` and `notice` events into the tray tooltip, the pause item and
 system notifications, and magnet links handed over by the system (command line on Windows and Linux,
-an event on macOS) open the add dialog at `/?add=…`. A second launch passes its arguments to the
+an event on macOS) open the panel of new links at `/?add=…`. A second launch passes its arguments to the
 running instance (single-instance plugin). `updater.rs` checks the release's `latest.json`
-(written by `.github/scripts/update_manifest.py`), downloads signed updates and installs them in a
+(written by `.github/scripts/release_files.py`), downloads signed updates and installs them in a
 quiet moment. `portable.rs` turns on the portable mode when a `data` folder sits next to the
 program: the app's data, its webviews' data and the remembered window size (kept in logical pixels
 in `desktop.json`, so a change of display scale does not shrink the window) then live there. The interface window loads an `http://` address, so it

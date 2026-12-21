@@ -14,10 +14,12 @@ Conventions:
 - Tools can use the `X-Api-Key` header instead of a session. The API key cannot reach
   `/api/settings*`, `/api/accounts*`, `/api/notifications*`, `/api/auth/*`, `/api/backup*`,
   `/api/integrations/*`, `/api/system/diagnostics`, `/api/media/install`, `/api/media/ffmpeg/install`
-  and `/api/extraction/*`, and can only read `/api/categories` (`403 SESSION_REQUIRED`).
+  and `/api/extraction/*`, and can only read `/api/categories` and `/api/plugins*`
+  (`403 SESSION_REQUIRED`).
 - Authentication is a session cookie (`rustload_session`, HttpOnly, SameSite=Strict). Every `/api/*` route
   except `/api/auth/status`, `/api/auth/login`, `/api/auth/setup`, `/api/auth/handoff` and `/api/health` answers
   `401 {code:"UNAUTHORIZED"}` without a valid session (unless auth is disabled server-side).
+  `/api/v2` has its own rules, see [below](#sonarr-radarr-lidarr-and-prowlarr--apiv2).
 - When auth is disabled server-side (`RUSTLOAD_AUTH=false`), requests whose `Host` is neither local
   nor listed in `RUSTLOAD_ALLOWED_HOSTS` get `403 HOST_NOT_ALLOWED` (plain text outside `/api`),
   except on `/api/health`. See [configuration.md](configuration.md#without-the-login-screen).
@@ -57,7 +59,7 @@ to a minute for the answer. Only requests from this computer with a browser-exte
 origin may read the answer (CORS, preflight included). Errors: `403 NOT_AN_EXTENSION`,
 `403 PAIRING_REFUSED`, `408 PAIRING_TIMEOUT`, `409 PAIRING_IN_PROGRESS` (the app is already
 asking), `503 PAIRING_UNAVAILABLE` (the app cannot ask yet), `404` on a server.
-The key is the one in *Settings › Integrations*; regenerating it disconnects the extension.
+The key is the one in *Settings › Connections*; regenerating it disconnects the extension.
 
 ## System / queue control
 
@@ -347,7 +349,8 @@ type LinkInfo = {
   hosts* is on in *Settings › Accounts*), then to a built-in hoster plugin, else they are
   downloaded directly. A direct link answering with
   an HTML page is `type: "page"`, `status: "unsupported"`: scan it instead of adding it.
-- **Folders** (MEGA, Google Drive, MediaFire, Pixeldrain lists, Gofile) are listed by their plugin
+- **Folders** (MEGA, Google Drive, MediaFire, Pixeldrain lists, Gofile, SwissTransfer, kDrive, pCloud,
+  Nextcloud/ownCloud shares, Internet Archive items, GitHub releases) are listed by their plugin
   whoever downloads the files: `status: "online"` with `folder`, or `offline` when gone or empty.
 - **M3U playlists** (links ending in `.m3u8`/`.m3u`, or served as `application/vnd.apple.mpegurl`,
   `audio/x-mpegurl`...) are read before debrid accounts and hoster plugins. An HLS stream is
@@ -369,8 +372,8 @@ type LinkInfo = {
 
 | Method | Path | Body | Response |
 |---|---|---|---|
-| GET | `/api/history?q=&limit=50&offset=0` | – | `{ items: Package[], total: number }` (newest first) |
-| DELETE | `/api/history` | – | `204` (forget all entries, files stay on disk) |
+| GET | `/api/history?q=&category_id=&limit=50&offset=0` | – | `{ items: Package[], total: number }` (newest first, at most 500 at once) |
+| DELETE | `/api/history` | – | `204` (forget all entries, files stay on disk). While `integrations.arr.enabled` is on, packages Sonarr, Radarr... have not removed yet stay |
 | DELETE | `/api/history/:id?files=true` | – | `204` |
 | POST | `/api/history/:id/redownload` | – | `{ packages: Package[] }` |
 
@@ -420,6 +423,8 @@ type Category = {
   resolved_path: string       // absolute path actually used
   extensions: string[]        // lowercase, without dot. Used by automatic mode
   pattern: string             // rule: case-insensitive regular expression ("" = none), see below
+  kind: "" | "series" | "movies" // content recognised by its name and sent here
+  layout: string              // sub-folders made for it, e.g. "{title}/Season {season}"
   is_default: boolean         // fallback when no rule nor extension matches
   position: number            // rules are tried in this order
   missing: boolean            // absolute folder that does not exist (unmounted volume)
@@ -427,16 +432,17 @@ type Category = {
 ```
 
 Automatic mode takes the first category whose `pattern` matches the package name, one of its links
-or file names, then the one whose `extensions` match the most file names, then the default. Files
+or file names, then the first one whose `kind` is what the names announce, then the one whose `extensions` match the most file names, then the default. Files
 sent to a `missing` folder fail until it exists. The default category is the download root on a new
 installation. Everything but `GET` is session only.
 
 | Method | Path | Body | Response |
 |---|---|---|---|
 | GET | `/api/categories` | – | `{ categories: Category[], download_root: string }` |
-| POST | `/api/categories` | `{ name, path, extensions: string[], pattern?: string, is_default?: bool }` | `Category`. `400 INVALID_PATTERN` for an invalid rule (at most 500 characters), `400 CONFIG_FOLDER` when the folder is Rustload's config folder or inside it |
+| POST | `/api/categories` | `{ name, path, extensions: string[], pattern?: string, kind?: "" \| "series" \| "movies", layout?: string, is_default?: bool }` | `Category`. `400 INVALID_PATTERN` for an invalid rule (at most 500 characters), `400 INVALID_LAYOUT` for a layout that leaves the folder or uses an unknown field, `400 CONFIG_FOLDER` when the folder is Rustload's config folder or inside it |
 | PUT | `/api/categories/:id` | same as POST | `Category` |
 | DELETE | `/api/categories/:id` | – | `204`. `409 DEFAULT_CATEGORY` for the default one |
+| GET | `/api/categories/preview?name=` | – | `{ category_id: number \| null, path: string }`: where a download with this name would go |
 | POST | `/api/categories/reorder` | `{ ids: number[] }` | `204` |
 
 ## Accounts (debrid services and premium hosters)
@@ -451,6 +457,7 @@ links of its own site.
 ```ts
 type Provider = {
   id: string                  // debrid: "alldebrid" | "realdebrid" | "premiumize" | "debridlink" | "torbox"
+                              //         | "megadebrid" | "deepbrid" | "highway" | "putio"
                               // hosters: "1fichier" | "rapidgator" | "keep2share" | "fileboom" | "tezfiles"
   name: string                // "AllDebrid"
   website: string             // "https://alldebrid.com"
@@ -459,6 +466,7 @@ type Provider = {
   magnets: boolean            // can process magnets / .torrent files (always false for hosters)
   kind: "debrid" | "hoster"   // hoster = premium account of one file hoster, only for its own links
   auth: "api_key" | "credentials" // what the user enters: an API key, or a username (e-mail) + password
+                              // (hosters, but also the debrid services "megadebrid" and "highway")
 }
 
 type Account = {
@@ -518,11 +526,102 @@ Device flow: show `user_code` + a link to `verification_url`, then call `poll` e
 
 Third-party tools can authenticate with the `X-Api-Key: <key>` header instead of the session cookie.
 
+## Sonarr, Radarr, Lidarr and Prowlarr — `/api/v2`
+
+The subset of the [qBittorrent WebUI API](https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-(qBittorrent-4.1))
+v2 these applications call, so that they can use Rustload as their download client (setup:
+[sonarr-radarr.md](sonarr-radarr.md)). Everything answers `404` unless
+`settings.integrations.arr.enabled` is `true`. Only packages added here are listed, queued or
+finished, until they are deleted.
+
+**Authentication** is separate from the rest of the API, and asked even with `RUSTLOAD_AUTH=false`:
+`POST auth/login` with any `username` and the API key as `password` answers `Ok.` and a session cookie
+(`SID`, 24 hours, closed by a restart or a new API key) that is only valid under `/api/v2`. A wrong
+key gives `Fails.` and counts as a failed login; an address with too many of them gets `403`.
+`Authorization: Bearer <API key>` works too. Without either, `403`.
+
+`POST` bodies are forms, URL-encoded or multipart. `hashes` holds info-hashes separated by `|`.
+
+| Method | Path | Parameters | Notes |
+|---|---|---|---|
+| POST | `auth/login`, `auth/logout` | `username`, `password` | |
+| GET | `app/version`, `app/webapiVersion` | – | `v4.6.7`, `2.9.3` |
+| GET | `app/preferences` | – | `save_path` (download root), `dht`, `queueing_enabled`, seeding limits (off) |
+| GET | `torrents/info` | `category`, `hashes` | Fields below |
+| GET | `torrents/properties`, `torrents/files` | `hash` | `404` for an unknown hash |
+| GET | `torrents/categories` | – | `{ [name]: { name, savePath } }`: Rustload's categories and those created here |
+| POST | `torrents/createCategory` | `category` | Creates `<download root>/<category>` unless Rustload has a category of that name. `409` for an invalid name |
+| POST | `torrents/setCategory` | `hashes`, `category` | Files do not move |
+| POST | `torrents/add` | `urls` (magnets, one per line) or `.torrent` files, `category`, `paused` or `stopped` | `Ok.`, `Fails.` (not a magnet, no debrid account, refused by the debrid service), `409` while the same torrent is downloading, `415` for an invalid file. Other parameters are ignored, `savepath` included |
+| POST | `torrents/delete` | `hashes`, `deleteFiles` | Removes the package from the queue or the history; `deleteFiles=true` deletes its folder |
+| POST | `torrents/pause`, `stop`, `resume`, `start` | `hashes` | |
+| POST | `torrents/topPrio` | `hashes` | Moves to the top of the queue |
+| POST | `torrents/setShareLimits`, `setForceStart`, `addTags` | – | Accepted, without effect |
+
+`state` in `torrents/info`:
+
+| State | Package |
+|---|---|
+| `metaDL`, `stalledDL`, `downloading` | at the debrid service: waiting, without seeders, downloading |
+| `queuedDL`, `downloading` | ready there: queued, downloading |
+| `pausedDL` | paused |
+| `checkingUP` | downloaded, being verified or extracted |
+| `pausedUP` | finished: can be imported and removed (`ratio` and `ratio_limit` are 0) |
+| `error` | failed: debrid service, download or extraction |
+
+`content_path` is the folder of the package, always inside `save_path`, the folder of its category.
+Adding a torrent whose package is finished or failed replaces it here (a failed package is removed, a
+finished one stays in the history).
+
+## Plugins
+
+JavaScript files reacting to packages, choosing folders or handling links: see
+[plugins.md](plugins.md). Everything but `GET` is session only.
+
+```ts
+type Plugin = {
+  id: string                  // "jellyfin"; the file name for a user plugin that cannot be loaded
+  name: string
+  description: string
+  version: string
+  author: string | null
+  homepage: string | null
+  builtin: boolean            // built-in plugins cannot be replaced or deleted
+  enabled: boolean
+  hosts: string[]             // domains it may contact, besides the servers of its `url` settings
+  settings: PluginSetting[]
+  capabilities: ("finished" | "failed" | "hoster" | "organize" | "test")[]
+  error: string | null        // why the file cannot be used
+  last_error: string | null   // of the last run, since Rustload started
+}
+
+type PluginSetting = {
+  key: string
+  label: string
+  type: "text" | "url" | "secret" | "toggle" | "select"
+  placeholder: string | null
+  help: string | null
+  required: boolean
+  options: { value: string, label: string }[]   // "select" only
+  default: string | boolean | null
+  value?: string | boolean    // current value or default; absent for secrets
+  set: boolean                // has a value (secrets included)
+}
+```
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/api/plugins` | – | `{ plugins: Plugin[] }`: built-in ones first. Reads the plugins folder again |
+| POST | `/api/plugins` | `{ url: string }` or `{ source: string }` | `Plugin`, installed and turned off; one with the same `id` is updated and keeps its state. `400 INVALID_PLUGIN` (cannot be loaded, over 256 KiB), `400 DOWNLOAD_FAILED`, `409 BUILTIN_PLUGIN` |
+| PUT | `/api/plugins/:id` | `{ enabled?: bool, settings?: Record<string, string \| boolean \| null> }` | `Plugin`. Settings left out keep their value, `null` goes back to the default. `400 INVALID_SETTING` (unknown or invalid, or a required one is missing while enabled), `400 INVALID_PLUGIN` when enabling one that cannot be loaded |
+| DELETE | `/api/plugins/:id` | – | `204`: deletes the file and the settings. `409 BUILTIN_PLUGIN` |
+| POST | `/api/plugins/:id/test` | – | `{ message: string }`, with the saved settings, enabled or not. `400 PLUGIN_TEST_FAILED`, `400 INVALID_SETTING` when a required setting is missing |
+
 ## Backup
 
 A backup is a JSON document with the settings, the categories, the debrid accounts **including
 their credentials** and the unfinished packages (as the links to add again). Users, sessions, the
-history and the statistics are not included. Session only.
+history, the statistics and the [plugins](#plugins) with their settings are not included. Session only.
 
 | Method | Path | Body | Response |
 |---|---|---|---|
@@ -675,6 +774,8 @@ type Settings = {
   general: {
     language: string                // "en", "fr"... ; "" = follow the browser language
     theme: "dark" | "light" | "system"
+    light_variant: "rust" | "cobalt" | "verdigris"
+    dark_variant: "ember" | "abyss" | "violet"
   }
   downloads: {
     max_parallel: number            // 1..20, default 3
@@ -731,6 +832,9 @@ type Settings = {
   integrations: {
     api_key: string                 // read-only here; regenerate with POST /api/settings/api-key
     metrics: boolean                // serve Prometheus metrics on /metrics (default false)
+    arr: {                          // download client of Sonarr, Radarr, Lidarr and Prowlarr
+      enabled: boolean              // default false: /api/v2 answers 404
+    }
   }
   telegram_bot: {                   // bot receiving links and commands (long polling, no public URL)
     enabled: boolean                // default false
@@ -789,6 +893,7 @@ files are moved to `<dir>/.imported/` (or `.failed/`).
 | `progress` (every second, only when something is active) | `{ downloads: [{ id, package_id, status, downloaded, size, speed, eta, connections, map, heads }], packages: [{ id, status, debrid, extract_progress, verify_progress }] }` — `map`/`heads`: see *Segment map*; `packages[].status` is `"debrid"`, `"verifying"` or `"extracting"` |
 | `queue` | `{}` — queue structure changed, refetch `/api/packages` |
 | `history` | `{}` — history changed |
+| `plugins` | `{}` — a plugin was installed, changed or removed, or its `last_error` changed, refetch `/api/plugins` |
 | `log` | `LogEntry` |
 | `notice` | `{ level: "success" \| "info" \| "warning" \| "error", key: string, params: Record<string, string>, message: string }` — toast-worthy events; translate with `key`/`params`, `message` is the English fallback. Keys: `package_finished` {name}, `package_failed` {name, error}, `extract_failed` {name, error}, `queue_finished`, `download_failed` {name, error}, `account_error` {label, error}, `watch_imported` {file, count}, `clicknload_added` {name, count}, `debrid_ready` {name}, `checksum_failed` {name, file, algo} (`name` = package; level `warning` when the file is downloaded again, `error` when it fails), `disk_low` {free} (bytes, decimal string; once each time the guard trips), `telegram_added` {name, count} (name: package names joined with ", ", count: links or files received), `media_updated` {version} (the managed yt-dlp was updated) |
 | `resync` | `{}` — client missed events, refetch everything |

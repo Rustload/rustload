@@ -40,6 +40,9 @@ WARN no account yet: open the interface to create the administrator. Setup code,
 With Docker, read it with `docker logs rustload`. `RUSTLOAD_ADMIN_USER` and
 `RUSTLOAD_ADMIN_PASSWORD` create the account without this step.
 
+Some networks hide where a visitor comes from (rootless Docker, a proxy on the same machine): everyone
+then looks local and no code is asked. Create the account before opening the port to the internet.
+
 ### Files and permissions
 
 The Docker image starts as root only to apply `PUID`/`PGID`: it takes ownership of `/config` and
@@ -67,6 +70,8 @@ own in *Settings › Folders*. Each category has:
   `docker-compose.yml` first (`/srv/series:/series`), then use `/series`. In the desktop app or
   with the binary, it is any existing folder (`D:\Films` on Windows, where a path that does not
   start with a drive letter is relative to the download root);
+- **what goes there**: *What I choose*, *Series* or *Movies*. Series and movies are recognised by
+  their name and sorted into sub-folders (see below);
 - an optional **rule**: a regular expression, case-insensitive, matched against the package name,
   its links and its file names (`jeu\.fr` for everything coming from that site, `S\d{2}E\d{2}` for
   episodes);
@@ -75,10 +80,33 @@ own in *Settings › Folders*. Each category has:
 When adding links you pick a category, or **Automatic**, which takes:
 
 1. the first category, in the order of the list, whose rule matches;
-2. otherwise the category whose extensions match the most file names of the package;
-3. otherwise the default category.
+2. otherwise the first category meant for series, or for movies, when the name is one of a series or
+   of a movie;
+3. otherwise the category whose extensions match the most file names of the package;
+4. otherwise the default category.
 
-A category without rule nor extension is only used when you pick it.
+A category without kind, rule nor extension is only used when you pick it. The test field under the
+list tells where a name would go.
+
+### Series and movies
+
+Rustload reads release names (`Severance.S02E03.1080p.WEB.mkv`, `Kaamelott Saison 4`,
+`Friends 4x12`, `[Group] Frieren - 07 [1080p]`, `Heat.1995.1080p.BluRay.mkv`), of the package first,
+then of its files, and makes the folders Jellyfin, Plex and Kodi expect:
+
+| Kind | Layout | Example |
+|---|---|---|
+| Series | `{title}/Season {season}` | `/series/Severance/Season 02/` |
+| Movies | `{title} ({year})` | `/movies/Heat (1995)/` |
+
+The layout can be changed under *Fine-tune*, with `{title}`, `{year}`, `{season}` and `{name}` (the
+package name). A part whose value is unknown is left out: a pack of several seasons goes to the
+folder of the show. **Folders already there are reused**, even spelled differently: with
+`The Bear (2022)/Saison 3` on the disk, `the.bear.s03e05.mkv` joins it instead of creating
+`The Bear/Season 03`. Files themselves are never renamed.
+
+A category with a layout does not create the usual folder per package, except for what it does not
+recognise.
 
 A category cannot point to the config folder or below it, `..` and symbolic links included:
 downloads could replace Rustload's own files and tools there. Such a category is refused, and the
@@ -93,11 +121,11 @@ folder, then retry the files.
     volumes:
       - ./config:/config
       - /srv/downloads:/downloads
-      - /srv/series:/series     # category "TV shows", folder /series, rule S\d{2}E\d{2}
+      - /srv/series:/series     # category "TV shows", folder /series, kind Series
       - /srv/games:/games       # category "Games", folder /games, extension msi
 ```
 
-**Create a folder for each package** puts the files of a package in `<category>/<package name>/`.
+**Create a folder for each download** puts the files of a package in `<category>/<package name>/`.
 For torrents, the torrent's own folder structure is kept below it.
 
 ## Downloads
@@ -111,12 +139,12 @@ For torrents, the torrent's own folder structure is kept below it.
 | Retries / retry delay | 5 / 30 s | Transient errors only; the delay doubles at each attempt (max 1 h) |
 | Timeout | 30 s | Connection and read timeout |
 | If the file exists | rename | `rename` → `file (1).ext`, `overwrite`, or `skip` |
-| Start automatically | on | When off, new packages are added paused |
+| Start downloads as soon as they are added | on | When off, they are added paused |
 
 ### Speed rules
 
 *Speed rules* lower the speed limit during time windows — "slow during the day, full speed at
-night": each rule has a start and end time, days of the week and a limit (KiB/s). Up to 10 rules;
+night": each rule has a start and end time, days of the week and a limit (MiB/s). Up to 10 rules;
 they use the same windows as the schedule (the system time zone, `TZ` in Docker; end before start crosses
 midnight, equal times cover the whole day) and apply even when the schedule itself is off. When
 rules overlap, or a global speed limit is set, the lowest limit wins. Changes apply immediately,
@@ -128,8 +156,8 @@ Downloads pause by themselves when the download folder runs out of space: below 
 least* (1024 MiB by default, `0` disables the guard) running transfers go back to the queue —
 they resume from where they stopped — and nothing new starts. A notification (`disk_low`) is sent
 once, and downloads resume automatically when the free space is back above the minimum plus 10 %.
-The free space is the one of the download root (`RUSTLOAD_DOWNLOAD_DIR`), checked every few
-seconds.
+The free space watched is the one of the download root (`RUSTLOAD_DOWNLOAD_DIR`), checked every few
+seconds; a download to another disk also stops when that disk goes below the same minimum.
 
 ### Schedule
 
@@ -141,13 +169,14 @@ are paused and resume automatically, from where they stopped.
 ## Checksum verification
 
 When every file of a package is downloaded, and before extraction, Rustload checks the files
-against the checksums it knows (*Settings › Extraction › Verify files with their checksums*, on by default):
+against the checksums it knows (*Settings › Downloads › Advanced › Verify files with their checksums*, on by default):
 
 - checksum files of the package: `.sfv` (CRC32), `.md5`, `.sha1`, `.sha256` and `.sha512`, in the
   `hash  name` / `hash *name` format of `md5sum`/`sha256sum`, the BSD format
   (`SHA256 (name) = hash`), or holding a single hash for the file of the same name (`movie.mkv.md5`);
-- hashes published by the hoster or account that provided the file (Pixeldrain SHA-256, Rapidgator
-  MD5, Keep2Share/FileBoom/Tezfiles MD5 of your own files).
+- hashes published by the hoster or account that provided the file (Pixeldrain and GitHub SHA-256,
+  Internet Archive SHA-1, Rapidgator and High-Way MD5, put.io SHA-1 or CRC32, Keep2Share/FileBoom/Tezfiles
+  MD5 of your own files).
 
 When several are known for a file, the strongest algorithm is used. Verified files get a
 "verified" mark. A file that does not match is deleted and downloaded again once; if it still does
@@ -172,26 +201,36 @@ space](#disk-space)) remains free; what was extracted is then removed and the ar
 some space, then extract again from the package.
 
 Passwords are tried in this order: none, the package password, then the global list
-(*Settings › Extraction*). A password that works moves to the top of the list. Extraction needs
+(*Settings › Downloads*). A password that works moves to the top of the list. Extraction needs
 7-Zip for everything but plain ZIP files; the Docker image includes it. Rustload looks for it in
 `<config>/bin/`, then in `PATH` (`7zz`, `7z` or `7za`) and, on Windows, in `C:\Program Files\7-Zip`.
-On Windows, **Install** in *Settings › Extraction* puts the official 7-Zip command line (2 MB, RAR
+On Windows, **Install** in *Settings › Downloads* puts the official 7-Zip command line (2 MB, RAR
 support included, verified against pinned checksums) in `<config>/bin/` without a restart; elsewhere,
 install `7zz` or p7zip with the system's package manager.
 
 ## Accounts
 
 *Settings › Accounts › Add account*: choose a provider, then paste an API key or — for AllDebrid,
-Real-Debrid and TorBox — use **Connect with a code** and approve Rustload on the provider's
+Real-Debrid and TorBox — use **With a code** and approve Rustload on the provider's
 website.
 
-| Provider | API key page | Connect with a code |
+| Provider | API key page | With a code |
 |---|---|---|
 | AllDebrid | <https://alldebrid.com/apikeys/> | yes |
 | Real-Debrid | <https://real-debrid.com/apitoken> | yes |
 | Premiumize.me | <https://www.premiumize.me/account> | – |
 | Debrid-Link | <https://debrid-link.com/webapp/apikey> | – |
 | TorBox | <https://torbox.app/settings> | yes |
+| Deepbrid | <https://www.deepbrid.com/devices> | – |
+| put.io | OAuth token of an application you create on <https://app.put.io/oauth> | – |
+| Mega-Debrid | user name and password of <https://www.mega-debrid.eu> | – |
+| High-Way | user name and password of <https://high-way.me> | – |
+
+AllDebrid, Real-Debrid, Premiumize.me, Debrid-Link, TorBox and put.io also take magnets and torrents;
+Deepbrid, Mega-Debrid and High-Way only unlock links. put.io is a cloud storage and does the
+opposite: it fetches magnets and torrents but does not unlock links of file hosts. Deleting such a
+package removes the transfer from put.io, its files stay in your storage. Mega-Debrid accepts one
+session at a time: using the account elsewhere through its API makes Rustload log in again.
 
 ### Premium hoster accounts
 
@@ -215,6 +254,26 @@ requests: Rustload spaces its calls and never checks 1fichier links before downl
 Nitroflare and DDownload are not supported: their official APIs either are not public or offer no
 premium download.
 
+### Share links without an account
+
+Public links of these services work without any account, folders included:
+
+| Service | Links |
+|---|---|
+| MEGA, Google Drive, Dropbox, MediaFire, Pixeldrain, Gofile | files and shared folders |
+| SwissTransfer | `swisstransfer.infomaniak.com/dl/...`, also on `swisstransfer.com` |
+| kDrive | `kdrive.infomaniak.com/app/share/...` |
+| pCloud | `u.pcloud.link`, `e.pcloud.link` and `my.pcloud.com` public links |
+| Nextcloud, ownCloud | `/s/<token>` links on any domain, including a server of your local network. With a custom token, use the form with `/index.php/s/`. ownCloud Infinite Scale and OpenCloud are not supported |
+| Internet Archive | items (`archive.org/details/...`) and their files (`archive.org/download/...`) |
+| GitHub | releases (`/releases`, `/releases/latest`, `/releases/tag/...`) and their files |
+
+Password-protected shares are not supported. Of an Internet Archive item, Rustload lists the files
+its author uploaded, plus the PDF and EPUB versions of scanned books, and leaves out what the
+Archive derived from them (thumbnails, lower qualities, metadata): add the link of such a file to
+get it. GitHub answers 60 requests per hour without an account, one per release: beyond, files are
+still downloaded from their own links, without their checksum.
+
 ### Order and fallback
 
 Rustload picks the best way to download each link with the accounts you have:
@@ -226,8 +285,8 @@ Rustload picks the best way to download each link with the accounts you have:
    Each service's list of supported hosts comes from its API and is refreshed every 6 hours; a host
    counts even when the service reports it as down at that moment, the unlock tells.
 4. The host's own account without premium (free or expired).
-5. **Built-in hoster plugins** (MEGA, Google Drive, Dropbox, MediaFire, Pixeldrain, Gofile), also
-   when every account above failed for that link.
+5. **Built-in hoster plugins** (see [Share links without an account](#share-links-without-an-account)),
+   also when every account above failed for that link.
 6. The link itself, downloaded directly.
 
 An account that fails because of a quota or a temporary problem is put aside for a while and the
@@ -291,7 +350,7 @@ Each package has its own options (defaults in *Settings › Video sites*):
 yt-dlp is looked up in this order: the path in *Settings › Video sites*, the copy managed by Rustload in
 `<config>/bin/`, then `PATH`. **Install** (in *Settings › Video sites*) downloads the official build for
 your system from GitHub, verifies its SHA-256 checksum and installs it in `<config>/bin/`; with
-**Update automatically** (default) Rustload checks for a new release a few minutes after startup
+**Keep yt-dlp up to date automatically** (default) Rustload checks for a new release a few minutes after startup
 and then daily. It updates the managed copy, and when the yt-dlp in use comes from the system or
 the Docker image and is older than the latest release, it installs a managed copy that takes over
 (about 35 MB in `<config>/bin/`). Sites change often: when a site stops working, update yt-dlp
@@ -354,12 +413,12 @@ Streaming servers often only answer the player of their own site: a link copied 
 browser's developer tools may get `403 Forbidden` without the site's `Referer` or cookies. A
 `.m3u8` link Rustload cannot read is handed to yt-dlp as a stream anyway: add
 `--referer https://the-site.example/` (or `--add-header "Origin:https://the-site.example"`) to
-**Extra arguments**, set a **Cookies file** if needed, or add the page of the video instead when
+**Extra yt-dlp options**, set a **Cookies file** if needed, or add the page of the video instead when
 yt-dlp supports the site.
 
 ### Advanced
 
-**Extra arguments** (`extra_args`) are appended to every yt-dlp command, e.g.
+**Extra yt-dlp options** (`extra_args`) are appended to every yt-dlp command, e.g.
 `--proxy socks5://127.0.0.1:1080` or `--sub-format srt`. They are split like a shell would (quotes
 group words) but no shell is involved. These options are refused, in full, with a value attached
 (`--paths=/x`) or abbreviated (yt-dlp accepts any unambiguous beginning of an option name, such as
@@ -373,7 +432,7 @@ group words) but no shell is involved. These options are refused, in full, with 
   `--list-subs`, `--list-thumbnails`, `--version`, `--help`, `--ffmpeg-location` (use *ffmpeg
   path*), `--` alone, and the short options `-o`, `-P`, `-O`, `-q`, `-s`, `-j`, `-J`, `-a`, `-U`,
   `-k`, `-F`, `-h` (also with a value attached, `-ofile`, or combined, `-qs`);
-- running commands or loading code (use the hooks in *Settings › Integrations* to run commands):
+- running commands or loading code (use the hooks in *Settings › Connections* to run commands):
   every option starting with `--exec` (`--exec`, `--exec-before-download`...), `--netrc-cmd`,
   `--use-postprocessor` and `--plugin-dirs`.
 
@@ -382,39 +441,39 @@ ignored (all of them, with a warning in the log at startup) until they are chang
 
 ## Adding downloads
 
-Everything you add goes through the **link grabber** first (the *Add* button, <kbd>N</kbd>, or
-pasting links anywhere outside a text field): links are checked before anything starts — name, size,
-availability, which account, plugin or yt-dlp will download them, and whether they are already in
-the queue or the history. Multi-part archives, folders and playlists become their own packages,
-files with similar names are grouped together (*Everything in one package* makes a single one).
-Links that lead to a web page can be scanned for the downloadable links on the page; M3U lists are
-expanded into their links and HLS streams (`.m3u8`) downloaded as videos (see [HLS streams and M3U
-lists](#hls-streams-and-m3u-lists)). Dropping `.torrent` files anywhere on the page opens the
-grabber with them.
+Paste links anywhere in the window, or in the field at the top; drop links or `.torrent` files on the
+page. Links are checked at once: name, size, availability, and which account, plugin or yt-dlp will
+download them. Dead links, and those already in the list or downloaded before, are left out: a line
+says how many, and lets you add them anyway. Then one button starts everything.
+
+Multi-part archives, folders and playlists become their own packages, files with similar names are
+grouped together (*Everything in one download* makes a single one). A link that leads to a web page is
+replaced with the downloads found on it; M3U lists are expanded into their links and HLS streams
+(`.m3u8`) downloaded as videos (see [HLS streams and M3U lists](#hls-streams-and-m3u-lists)).
+*Options* holds the folder, the archive password and *Add paused*.
 
 Other ways in:
 
 - **Browser extension** (Chrome, Edge, Brave, Firefox): right-click a link, a selection or a page,
   or pick links from the whole page. See [extension/README.md](../extension/README.md); it uses the
   API key.
-- **Bookmarklet** (servers): drag *Send to Rustload* from *Settings › Integrations* to the bookmarks bar.
-  It opens Rustload with the selected text, or the current page, in the grabber
+- **Bookmarklet** (servers): drag *Send to Rustload* from *Settings › Connections* to the bookmarks bar.
+  It opens Rustload with the selected text, or the current page, in the field
   (`http://<server>:8800/?add=<link>` works too).
-- **Phone share sheet** (servers): once Rustload is installed as an app (*Settings › Integrations*, or the
+- **Phone share sheet** (servers): once Rustload is installed as an app (*Settings › Connections*, or the
   browser's *Install* / *Add to Home Screen* menu), it appears as a share target. Browsers only
   allow installing over HTTPS (or `localhost`), so put Rustload behind a reverse proxy with a
   certificate to use it.
 - The Telegram bot, the watch folder, Click'n'Load and the API, described below.
 
-The interface is keyboard friendly: <kbd>Ctrl</kbd>+<kbd>K</kbd> (or <kbd>/</kbd>) opens the
-command palette to search packages and run actions, <kbd>G</kbd> then a letter jumps to a page,
-<kbd>?</kbd> lists the shortcuts. In a browser, *Settings › General* also offers browser
+The same field searches the list. <kbd>/</kbd>, <kbd>N</kbd> or <kbd>Ctrl</kbd>+<kbd>K</kbd> go to it
+and <kbd>?</kbd> lists the other shortcuts. In a browser, *Settings › General* also offers browser
 notifications for finished and failed packages while the tab is in the background (HTTPS only, like
 installing); the desktop app shows system notifications instead.
 
 ## Watch folder
 
-*Settings › Integrations › Watch folder*: files dropped in the folder (`/watch` by default — mount
+*Settings › Connections › Watch folder*: files dropped in the folder (`/watch` by default — mount
 it as a volume; *Watch* in the download root in the desktop app) are imported automatically and then
 moved to `.imported/` (or `.failed/`).
 
@@ -425,7 +484,7 @@ moved to `.imported/` (or `.failed/`).
 ## Click'n'Load
 
 Link protectors and some download sites offer a *Click'n'Load* button that sends links to a
-download manager listening on `http://127.0.0.1:9666`. Enable it in *Settings › Integrations*.
+download manager listening on `http://127.0.0.1:9666`. Enable it in *Settings › Connections*.
 
 The browser always contacts `127.0.0.1:9666` on the machine it runs on. The protocol has no
 authentication, so Rustload only listens on the loopback interface by default, only accepts
@@ -446,15 +505,14 @@ phone. The bot polls Telegram, so Rustload does not need to be reachable from th
 
 1. In Telegram, talk to [@BotFather](https://t.me/BotFather), send `/newbot` and follow the steps.
    It gives you a token such as `123456789:AAE...`.
-2. Paste the token in *Settings › Integrations › Telegram bot*, use **Test** to check it, enable
-   the bot and save.
+2. Turn on *Settings › Connections › Telegram bot*, paste the token and use **Test** to check it.
 3. Send any message to your bot. It answers that the chat is not allowed yet and gives its id:
-   add that id to the allowed chats and save. Group chats work too (their ids start with `-`).
+   add that id to the allowed chats. Group chats work too (their ids start with `-`).
 
 Allowed chats can then:
 
 - send text containing links or magnets: they are added like links pasted in the interface
-  (packages start automatically unless *Start automatically* is off);
+  (and start, unless *Start downloads as soon as they are added* is off);
 - send a `.torrent` file (up to 10 MiB);
 - use `/status` (speed, active and queued files, remaining size and time, free disk space),
   `/queue` (the first 10 packages), `/pause`, `/resume` and `/help`.
@@ -467,7 +525,7 @@ another application already polls (the notification target can use the same bot,
 
 ## Notifications
 
-*Settings › Notifications* sends a message when a package finishes, fails, when extraction fails,
+*Settings › Connections* sends a message when a package finishes, fails, when extraction fails,
 when a file does not match its checksum, when the disk is almost full or when the whole queue is
 done:
 
@@ -481,7 +539,7 @@ done:
 
 ## Hooks
 
-*Settings › Integrations › Hooks* runs a shell command (`sh -c`, `cmd /C` on Windows) when a package
+*Settings › Connections › For developers* runs a shell command (`sh -c`, `cmd /C` on Windows) when a package
 finishes or fails.
 Details are passed as environment variables:
 
@@ -498,12 +556,13 @@ Details are passed as environment variables:
 When a command fails, the log tells its exit status and the beginning of its error output, never
 the command itself, which may hold a token.
 
-Example: `curl -s -X POST http://jellyfin:8096/Library/Refresh -H "X-Emby-Token: …"`.
+Example: `chmod -R g+w "$RUSTLOAD_PACKAGE_DIR"`. To refresh Jellyfin, Emby or Plex, or to act on downloads
+from JavaScript, prefer a [plugin](plugins.md).
 
 ## API and integrations
 
 The REST API is documented in [API.md](API.md). Tools authenticate with the `X-Api-Key` header; the
-key is shown (and can be regenerated) in *Settings › Integrations*. It can add and manage downloads
+key is shown (and can be regenerated) in *Settings › Connections*. It can add and manage downloads
 and read the queue, categories, history and logs, but not change settings, categories, accounts or
 notifications, which require a logged-in user.
 
@@ -512,9 +571,18 @@ curl -H "X-Api-Key: $KEY" -H "Content-Type: application/json" \
      -d '{"links": "https://example.com/file.zip"}' http://localhost:8800/api/packages
 ```
 
+## Sonarr, Radarr, Lidarr and Prowlarr
+
+These applications can send their magnets and torrents to Rustload and import the files once they
+are downloaded and extracted. The access is off by default (`integrations.arr.enabled` in the
+settings, *Settings › Connections*). In the application, add a **qBittorrent** download client with
+Rustload's address, any username and the API key as password.
+
+Step by step, with the volumes to mount: [sonarr-radarr.md](sonarr-radarr.md).
+
 ## Monitoring
 
-**Diagnostics**: *Settings* runs a series of checks — folders writable, disk space, 7-Zip, video
+**Diagnostics**: *Settings › System* runs a series of checks — folders writable, disk space, 7-Zip, video
 site tools (yt-dlp and ffmpeg), file ownership (`PUID`/`PGID`, Linux servers), time zone, debrid accounts,
 authentication, internet access and system clock — and explains how to fix what is wrong. Include
 its result when reporting a problem.
@@ -523,7 +591,7 @@ its result when reporting a problem.
 database answers (`503` otherwise). The Docker image uses it as its `HEALTHCHECK`; uptime monitors
 can poll it too.
 
-**Prometheus**: enable *Settings › Integrations › Prometheus metrics* to serve `/metrics` (speed,
+**Prometheus**: enable *Settings › Connections › For developers* to serve `/metrics` (speed,
 queue, disk space, completed and failed files, debrid account traffic and expiry; accounts are
 labelled with their provider and id, never their name, which often holds an e-mail address).
 Scrapers authenticate with the API key as a bearer token:
@@ -533,7 +601,7 @@ scrape_configs:
   - job_name: rustload
     metrics_path: /metrics
     authorization:
-      credentials: "<API key from Settings › Integrations>"   # sent as "Bearer <key>"
+      credentials: "<API key from Settings › Connections>"   # sent as "Bearer <key>"
     static_configs:
       - targets: ["rustload:8800"]
 ```
@@ -617,9 +685,9 @@ mode…* in the menu of its icon in the notification area asks again (the app re
   settings, queue and history live in the app's data folder (`%LOCALAPPDATA%\io.github.rustload`
   on Windows, `~/Library/Application Support/io.github.rustload` on macOS,
   `~/.local/share/io.github.rustload` on Linux), backed up like a server's config folder. *Settings
-  › Security* sets a password to sign in from a browser on the same computer.
-- **With a Rustload server**: give the server's address (`http://nas.local:8800`, or the address
-  of its reverse proxy) and its API key (*Settings › Integrations*). The window shows the server's
+  › General* sets a password to sign in from a browser on the same computer.
+- **With my Rustload server**: give the server's address (`http://nas.local:8800`, or the address
+  of its reverse proxy) and its API key (*Settings › Connections*). The window shows the server's
   interface and signs in once; the icon follows the server's speed and notifications with the key.
   The key is kept in `desktop.json` in the data folder above.
 
@@ -638,5 +706,5 @@ themselves.
 **Portable mode.** When a folder named `data` sits next to the program (`Rustload.exe`, or the
 AppImage file), the app keeps its settings, queue, history, window sizes and browser data there and
 writes nothing to the user profile; downloads still go to *Downloads/Rustload*. The Windows
-`…_x64-portable.zip` of each release comes with that folder. A portable copy does not update
+`Rustload-Windows-portable.zip` of each release comes with that folder. A portable copy does not update
 itself: the icon's menu offers to download the new version.
