@@ -1,6 +1,10 @@
 //! What the app remembers between runs, next to the server's own data.
 
-use std::{fs, path::Path};
+use std::{
+    fs::{self, OpenOptions},
+    io::{self, Write},
+    path::Path,
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -43,7 +47,20 @@ impl Prefs {
 
     pub fn save(&self, dir: &Path) {
         if let Ok(bytes) = serde_json::to_vec_pretty(self) {
-            let _ = fs::write(dir.join(FILE), bytes);
+            let _ = write_private(&dir.join(FILE), &bytes);
         }
     }
+}
+
+/// Writes a file only the user can read: this one holds the API key of a server.
+fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut options = OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(path)?;
+    // One written by an earlier version keeps its permissions otherwise.
+    #[cfg(unix)]
+    file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
+    file.write_all(bytes)
 }

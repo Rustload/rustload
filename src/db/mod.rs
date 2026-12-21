@@ -16,11 +16,20 @@ use sqlx::{
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous},
 };
 
+use crate::privileges::{make_private, open_private};
+
 pub type Db = SqlitePool;
 
 pub async fn open(path: &Path) -> Result<Db> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
+    }
+    // It holds passwords, tokens and keys. SQLite gives its other files the permissions of this one.
+    drop(open_private(path).with_context(|| format!("cannot open database {}", path.display()))?);
+    for suffix in ["-wal", "-shm"] {
+        let mut name = path.as_os_str().to_owned();
+        name.push(suffix);
+        make_private(Path::new(&name));
     }
     let options = SqliteConnectOptions::new()
         .filename(path)
@@ -115,6 +124,25 @@ pub async fn next_position(db: &Db, table: Table) -> Result<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn only_the_owner_reads_the_database() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("rustload.db");
+        // Left by an earlier version.
+        std::fs::write(&path, b"").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let db = open(&path).await.unwrap();
+        kv_set(&db, "value", "1").await.unwrap();
+        for name in ["rustload.db", "rustload.db-wal", "rustload.db-shm"] {
+            let mode = std::fs::metadata(dir.path().join(name)).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600, "{name}");
+        }
+        db.close().await;
+    }
 
     #[tokio::test]
     async fn write_transactions_wait_for_each_other() {

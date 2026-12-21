@@ -4,11 +4,13 @@
 use std::{
     collections::VecDeque,
     fmt::Write as _,
+    io::{self, Write},
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
     },
+    time::SystemTime,
 };
 
 use anyhow::{Context, Result};
@@ -20,6 +22,8 @@ use tracing_appender::{
     rolling::{self, Rotation},
 };
 use tracing_subscriber::{EnvFilter, Layer, layer::Context as LayerContext, prelude::*};
+
+use crate::privileges::{create_private_dir, make_private};
 
 const BUFFER_CAPACITY: usize = 5_000;
 const LOG_FILE_PREFIX: &str = "rustload";
@@ -161,10 +165,55 @@ impl tracing::field::Visit for MessageVisitor {
     }
 }
 
+/// Leaves the log files to their owner: they tell what is downloaded. The appender creates a new
+/// one every day.
+struct PrivateFiles<W> {
+    files: W,
+    dir: PathBuf,
+    /// Day (since the epoch) whose file was made private.
+    day: Option<u64>,
+}
+
+impl<W> PrivateFiles<W> {
+    fn new(files: W, dir: &Path) -> Self {
+        make_logs_private(dir);
+        Self { files, dir: dir.to_path_buf(), day: None }
+    }
+}
+
+impl<W: Write> Write for PrivateFiles<W> {
+    fn write(&mut self, line: &[u8]) -> io::Result<usize> {
+        let written = self.files.write(line)?;
+        let day = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |now| now.as_secs() / 86_400);
+        if self.day != Some(day) {
+            make_logs_private(&self.dir);
+            self.day = Some(day);
+        }
+        Ok(written)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.files.flush()
+    }
+}
+
+fn make_logs_private(dir: &Path) {
+    log_files(dir).for_each(|path| make_private(&path));
+}
+
+fn log_files(dir: &Path) -> impl Iterator<Item = PathBuf> {
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.file_name().to_string_lossy().starts_with(LOG_FILE_PREFIX))
+        .map(|entry| entry.path())
+}
+
 /// Installs the global subscriber. Keep the returned guard alive for the whole process so the
 /// file writer flushes on exit.
 pub fn init(filter: &str, logs_dir: &Path) -> Result<(Arc<LogBuffer>, WorkerGuard)> {
-    std::fs::create_dir_all(logs_dir).with_context(|| format!("cannot create log directory {}", logs_dir.display()))?;
+    create_private_dir(logs_dir).with_context(|| format!("cannot create log directory {}", logs_dir.display()))?;
 
     let filter = EnvFilter::try_new(format!("{QUIET_DEPENDENCIES},{filter}"))
         .with_context(|| format!("invalid log filter `{filter}`"))?;
@@ -176,7 +225,7 @@ pub fn init(filter: &str, logs_dir: &Path) -> Result<(Arc<LogBuffer>, WorkerGuar
         .max_log_files(7)
         .build(logs_dir)
         .context("cannot open log file")?;
-    let (file_writer, guard) = tracing_appender::non_blocking(file_appender);
+    let (file_writer, guard) = tracing_appender::non_blocking(PrivateFiles::new(file_appender, logs_dir));
 
     let buffer = Arc::new(LogBuffer::new());
     // Only the first server of a process logs (tests start several).
@@ -192,11 +241,34 @@ pub fn init(filter: &str, logs_dir: &Path) -> Result<(Arc<LogBuffer>, WorkerGuar
 
 /// Most recently modified log file, served by `GET /api/logs/file`.
 pub fn latest_log_file(logs_dir: &Path) -> Option<PathBuf> {
-    std::fs::read_dir(logs_dir)
-        .ok()?
-        .filter_map(Result::ok)
-        .filter(|e| e.file_name().to_string_lossy().starts_with(LOG_FILE_PREFIX))
-        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+    log_files(logs_dir)
+        .filter_map(|path| Some((path.metadata().ok()?.modified().ok()?, path)))
         .max_by_key(|(modified, _)| *modified)
         .map(|(_, path)| path)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
+    use super::*;
+
+    #[test]
+    fn only_the_owner_reads_the_logs() {
+        let dir = tempfile::tempdir().unwrap();
+        let mode = |name: &str| std::fs::metadata(dir.path().join(name)).unwrap().permissions().mode() & 0o777;
+        let add = |name: &str| {
+            std::fs::write(dir.path().join(name), "").unwrap();
+            std::fs::set_permissions(dir.path().join(name), std::fs::Permissions::from_mode(0o644)).unwrap();
+        };
+        add("rustload.2026-10-15.log");
+        add("other.txt");
+        let mut files = PrivateFiles::new(Vec::new(), dir.path());
+        assert_eq!((mode("rustload.2026-10-15.log"), mode("other.txt")), (0o600, 0o644));
+        // The file of a new day appears with the first line.
+        add("rustload.2026-10-16.log");
+        files.write_all(b"line").unwrap();
+        assert_eq!(mode("rustload.2026-10-16.log"), 0o600);
+        assert_eq!(files.files, b"line");
+    }
 }
