@@ -15,7 +15,7 @@
     'flex h-9 min-w-0 items-center justify-center gap-2 rounded-control bg-white/15 px-2.5 font-semibold hover:bg-white/25'
 </script>
 
-<div class="mt-auto px-5">
+<div class="shrink-0 px-5">
   <a href={router.href('/stats')} class="block" title={t('rail.stats')}>
     <SpeedLine />
     {#if status.title === null}

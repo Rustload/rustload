@@ -31,14 +31,12 @@
   </li>
 {/snippet}
 
-<aside
-  class="rail hidden h-dvh flex-col overflow-y-auto bg-flow pt-5 pb-5 text-on-flow transition-colors duration-500 lg:flex"
->
-  <a href={router.href('/')} class="mb-6 ml-5 self-start" aria-label={t('rail.home')}>
+<aside class="rail hidden h-dvh flex-col bg-flow pt-5 pb-5 text-on-flow transition-colors duration-500 lg:flex">
+  <a href={router.href('/')} class="mb-6 ml-5 shrink-0 self-start" aria-label={t('rail.home')}>
     <Logo size={26} withName mono />
   </a>
 
-  <nav aria-label={t('rail.label')} class="mb-8 pl-2">
+  <nav aria-label={t('rail.label')} class="min-h-0 flex-1 [scrollbar-width:none] overflow-y-auto pb-6 pl-2">
     {#if view.settings}
       <a
         href={router.href('/')}
@@ -55,7 +53,7 @@
         {#each filterItems() as entry (entry.path)}{@render item(entry)}{/each}
       </ul>
       {#if folderItems().length}
-        <h2 class="mt-6 mb-1 pl-3 text-small text-on-flow-muted">{t('rail.folders')}</h2>
+        <h2 class="mt-6 mb-1 pl-3 text-[0.9375rem] font-semibold">{t('rail.folders')}</h2>
         <ul>
           {#each folderItems() as entry (entry.path)}{@render item(entry)}{/each}
         </ul>
@@ -67,9 +65,6 @@
 </aside>
 
 <style>
-  .rail {
-    scrollbar-color: rgb(255 255 255 / 0.35) transparent;
-  }
   .rail :global(:focus-visible) {
     outline-color: var(--on-flow);
     outline-offset: -2px;

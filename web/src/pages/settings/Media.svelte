@@ -90,7 +90,7 @@
   <Toggle bind:checked={m.enabled} label={t('settings.media.enabled')} hint={t('settings.media.enabledHint')} />
 
   {#if status}
-    <dl class="divide-y divide-line border-y border-line text-small">
+    <dl class="divide-y divide-line text-small">
       <div class="grid gap-1 py-2.5 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4">
         <dt class="font-medium">yt-dlp</dt>
         <dd class="flex min-w-0 items-center gap-2">

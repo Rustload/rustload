@@ -2,7 +2,6 @@ import type { Messages } from './en'
 
 export const fr: Messages = {
   common: {
-    apply: 'Appliquer',
     back: 'Retour',
     cancel: 'Annuler',
     close: 'Fermer',
@@ -81,6 +80,7 @@ export const fr: Messages = {
     label: 'Navigation',
     back: 'Retour à la liste',
     folders: 'Dossiers',
+    others: 'Autres',
     all: 'Tout',
     active: 'En cours',
     waiting: 'En attente',
@@ -162,7 +162,6 @@ export const fr: Messages = {
     noMagnetAccount:
       'Les magnets et les torrents ont besoin d’un compte débrideur compatible. Ajoutez-en un dans Paramètres › Comptes.',
     folder: 'Dossier',
-    less: 'Moins d’options',
     more: 'Options',
     submitPaused: { one: 'Ajouter en pause', other: 'Ajouter les {count} en pause' },
     submit: { one: 'Télécharger', other: 'Télécharger les {count}' },
@@ -246,6 +245,7 @@ export const fr: Messages = {
 
   first: {
     title: 'Collez un lien, ça télécharge.',
+    bodyTouch: 'Hébergeurs, vidéos, magnets, pages web : collez l’adresse dans le champ au-dessus.',
     body: 'Hébergeurs, vidéos, magnets, pages web : faites Ctrl V n’importe où, ou déposez un fichier .torrent ici.',
     also: 'Pour aller plus loin',
     account: 'Connecter un débrideur ou un compte premium',
@@ -384,6 +384,9 @@ export const fr: Messages = {
       plugins: 'Plugins',
     },
     general: {
+      here: 'Langue et alertes',
+      light: 'Clair',
+      dark: 'Sombre',
       language: 'Langue',
       theme: 'Apparence',
       desktop: 'Notifications du navigateur',
@@ -403,6 +406,7 @@ export const fr: Messages = {
       },
     },
     downloads: {
+      pace: 'File et vitesse',
       parallel: 'Téléchargements simultanés',
       connections: 'Connexions par téléchargement',
       connectionsHint:
@@ -530,6 +534,7 @@ export const fr: Messages = {
       title: 'Archives',
     },
     accounts: {
+      yours: 'Vos comptes',
       intro:
         'Un débrideur débloque la plupart des hébergeurs, les magnets et les torrents. Pour chaque lien, Rustload essaie d’abord votre compte premium de l’hébergeur, puis les débrideurs de haut en bas.',
       add: 'Ajouter un compte',
@@ -620,7 +625,6 @@ export const fr: Messages = {
       testSent: 'Message de test envoyé',
       deleteTitle: 'Supprimer la notification « {name} » ?',
       enabledLabel: 'Envoyer les notifications à {name}',
-      unsavedHint: 'Les notifications sont enregistrées avec les autres paramètres.',
     },
     browser: {
       title: 'Navigateur',
@@ -810,6 +814,7 @@ export const fr: Messages = {
     moveUp: 'Monter',
     moveDown: 'Descendre',
     plugins: {
+      installed: 'Installés',
       intro:
         'De petits ajouts qui agissent quand un téléchargement est fini, rangent les fichiers ou vont chercher sur d’autres sites.',
       configure: 'Configurer',

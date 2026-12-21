@@ -54,7 +54,7 @@
 </script>
 
 <div
-  class="max-w-2xl"
+  class="@container max-w-2xl xl:max-w-[68rem]"
   onfocusin={(e) => (editing = isTextField(e.target))}
   onfocusout={() => (editing = false)}
   role="presentation"
@@ -68,7 +68,7 @@
     <p role="alert" class="mb-6 rounded-control bg-bad-wash px-4 py-3 text-bad">{settings.error}</p>
   {/if}
   {#if settings.draft}
-    <div class="space-y-9"><View /></div>
+    <div class="space-y-10 @4xl:space-y-14"><View /></div>
   {:else}
     <Loading />
   {/if}

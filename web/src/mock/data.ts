@@ -395,7 +395,7 @@ export function seedQueue(): Package[] {
       (p) => [
         makeFile(p, 'archive.zip', null, 'uptobox.com', {
           status: 'failed',
-          error: 'The link is offline (LINK_DOWN)',
+          error: 'file not found on the server (HTTP 404)',
           attempts: 5,
         }),
       ],
@@ -430,7 +430,7 @@ export function seedHistory(): Package[] {
       ],
       {
         status: i === 2 ? 'failed' : 'completed',
-        error: i === 2 ? 'Extraction failed: wrong password' : null,
+        error: i === 2 ? 'wrong password' : null,
         finished_at: finished,
         dest_dir: `/movies/${name}`,
         category_id: 2,

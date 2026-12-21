@@ -324,7 +324,7 @@ fn permissions_outcome(puid: Option<u32>) -> Outcome {
         _ if uid == 0 => Outcome::warn(
             detail,
             Some(
-                "Files are created as root. Set PUID and PGID (the output of `id` on the host) so that they belong to your user.",
+                "Files are created as root. Set PUID and PGID (the output of “id” on the host) so that they belong to your user.",
             ),
         ),
         Some(puid) if puid != uid => {

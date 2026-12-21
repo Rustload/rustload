@@ -22,7 +22,7 @@
     aria-label={ariaLabel}
     bind:value
     onchange={() => onchange?.(value)}
-    class="{inputClass} cursor-pointer appearance-none pr-9"
+    class="{inputClass} cursor-pointer appearance-none pr-9 text-ellipsis"
   >
     {#each options as option (option.value)}
       <option value={option.value}>{option.label}</option>

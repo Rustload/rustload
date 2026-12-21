@@ -27,7 +27,7 @@
   <ThemePicker />
 </Panel>
 
-<Panel>
+<Panel title={t('settings.general.here')}>
   <Field label={t('settings.general.language')}>
     {#snippet children({ id })}
       <Select

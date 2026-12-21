@@ -50,7 +50,7 @@
 </script>
 
 {#if !auth.enabled}
-  <Panel>
+  <Panel title={t('settings.security.account')}>
     <p class="text-fg-muted">{t('settings.security.authDisabled')}</p>
   </Panel>
 {:else}

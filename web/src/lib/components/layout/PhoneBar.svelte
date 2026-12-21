@@ -1,5 +1,6 @@
 <script lang="ts">
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
+  import ChevronDown from '@lucide/svelte/icons/chevron-down'
   import Pause from '@lucide/svelte/icons/pause'
   import Play from '@lucide/svelte/icons/play'
   import Settings2 from '@lucide/svelte/icons/settings-2'
@@ -7,37 +8,53 @@
   import { router } from '$lib/router.svelte'
   import { status } from '$lib/stores/status.svelte'
   import { system } from '$lib/stores/system.svelte'
-  import { view } from '$lib/stores/view.svelte'
+  import { filterPath, view } from '$lib/stores/view.svelte'
   import { formatNumber, splitSpeed } from '$lib/utils/format'
   import LimitMenu from './LimitMenu.svelte'
   import Logo from './Logo.svelte'
   import { filterItems, folderItems, settingsItems, type NavItem } from './nav'
 
   /** The rail, laid on its side for phones and small windows. */
+  const TABS = [filterPath('all'), filterPath('active'), filterPath('done')]
+
   const speed = $derived(splitSpeed(system.speed))
   const button = 'grid h-10 min-w-10 place-items-center rounded-control bg-white/15 px-2 text-small font-semibold'
 
-  /** Keeps the current tab in sight. */
-  function reveal(node: HTMLElement, active: boolean) {
-    const show = (on: boolean) => on && node.scrollIntoView({ block: 'nearest', inline: 'center' })
-    show(active)
-    return { update: show }
-  }
+  // The usual lists are tabs; the others, and every section of the settings, are in a menu.
+  const filters = $derived(filterItems())
+  const tabs = $derived(filters.filter(({ path }) => TABS.includes(path)))
+  const others = $derived([...filters.filter(({ path }) => !TABS.includes(path)), ...folderItems()])
+
+  const tabClass = (active: boolean) =>
+    `flex h-10 items-center gap-1.5 rounded-t-control px-3 whitespace-nowrap ${
+      active ? 'bg-bg font-semibold text-fg' : 'font-medium text-on-flow'
+    }`
 </script>
 
-{#snippet tab({ path, label, active, count }: NavItem)}
-  <li class="shrink-0" use:reveal={active}>
-    <a
-      href={router.href(path)}
-      aria-current={active ? 'page' : undefined}
-      class="flex h-10 items-center gap-2 rounded-t-control px-3.5 whitespace-nowrap
-        {active ? 'bg-bg font-semibold text-fg' : 'font-medium text-on-flow'}"
+{#snippet label({ label, active, count }: NavItem)}
+  <span class="truncate">{label}</span>
+  {#if count}
+    <span class="font-normal {active ? 'text-fg-muted' : 'text-on-flow-muted'}">{formatNumber(count)}</span>
+  {/if}
+{/snippet}
+
+<!-- The list of the system, under what looks like a tab. -->
+{#snippet menu(items: NavItem[], text: string)}
+  {@const current = items.find((entry) => entry.active)}
+  <li class="relative min-w-0 {tabClass(!!current)} focus-within:outline-2 focus-within:-outline-offset-2">
+    {#if current}{@render label(current)}{:else}{text}{/if}
+    <ChevronDown size={16} class="shrink-0" aria-hidden="true" />
+    <select
+      class="absolute inset-0 w-full cursor-pointer text-base text-fg opacity-0"
+      aria-label={text}
+      value={current?.path ?? ''}
+      onchange={(e) => router.go(e.currentTarget.value)}
     >
-      {label}
-      {#if count}
-        <span class="font-normal {active ? 'text-fg-muted' : 'text-on-flow-muted'}">{formatNumber(count)}</span>
-      {/if}
-    </a>
+      {#if !current}<option value="" disabled>{text}</option>{/if}
+      {#each items as entry (entry.path)}
+        <option value={entry.path}>{entry.label}{entry.count ? ` (${formatNumber(entry.count)})` : ''}</option>
+      {/each}
+    </select>
   </li>
 {/snippet}
 
@@ -67,11 +84,24 @@
       <Settings2 size={18} aria-hidden="true" />
     </a>
   </div>
-  <nav aria-label={t('rail.label')} class="[scrollbar-width:none] overflow-x-auto">
-    <ul class="flex w-max px-2">
-      {#each view.settings ? settingsItems() : [...filterItems(), ...folderItems()] as entry (entry.path)}
-        {@render tab(entry)}
-      {/each}
+  <nav aria-label={t('rail.label')}>
+    <ul class="flex px-2">
+      {#if view.settings}
+        {@render menu(settingsItems(), t('settings.title'))}
+      {:else}
+        {#each tabs as entry (entry.path)}
+          <li class="shrink-0">
+            <a
+              href={router.href(entry.path)}
+              aria-current={entry.active ? 'page' : undefined}
+              class={tabClass(entry.active)}
+            >
+              {@render label(entry)}
+            </a>
+          </li>
+        {/each}
+        {@render menu(others, t('rail.others'))}
+      {/if}
     </ul>
   </nav>
 </header>

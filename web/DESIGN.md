@@ -1,7 +1,7 @@
 # Rustload UI design notes
 
 The brand itself (name, logo, voice) is described in [`docs/brand`](../docs/brand/README.md). These
-notes cover the interface; the download page (`site/`) follows them too.
+notes cover the interface; the site (`site/`) follows them too.
 
 ## The idea
 
@@ -54,10 +54,22 @@ words and _Retry_.
 system monospace. Figures that matter (speed, percentages) use `readout`: 78 % width, 600 weight. Use
 the default figures, not the tabular ones, whose zero is slashed. The wordmark stays in Archivo.
 
+A title is always larger than what it announces: page 1.5rem and up, section of a page or of the list
+1.125rem, text 1rem or 0.9375rem, notes 0.875rem and never less. A label smaller than its content is
+only for the name of a field.
+
+## Space
+
+- **Nothing scrolls sideways**, at any width: what does not fit wraps, folds, or goes into a menu. The
+  list of the rail is the only part of it that scrolls, the logo and the status stay.
+- Settings have two columns when there is room, the title and its sentence on the left, the controls on
+  the right (`Panel`), and one column otherwise. Lines of text stay under 75 characters or so.
+- On a phone, the rail is a band with three tabs and a native menu for the rest (`PhoneBar`).
+
 ## Building blocks
 
-- `layout/`: `FallingMark` (the logo behind the sign-in page), `Rail` and `PhoneBar` (the same thing on a phone: a band of colour with tabs), `RailStatus`,
-  `LimitMenu`.
+- `layout/`: `FallingMark` (the arrow of the sign-in page, and of the site), `Rail` and `PhoneBar`,
+  `RailStatus`, `SpeedLine`, `LimitMenu`.
 - `downloads/`: `Omnibox`, `AddPanel` (what was pasted, checked as it stands there), `FlowRow` and
   `Fill` (a row that is its own progress: its content is drawn twice and cut by a `clip-path`),
   `ListRow`, `Inspector`, `Blockers` (what holds the queue back), `FirstSteps`.

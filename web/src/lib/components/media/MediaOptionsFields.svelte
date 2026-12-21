@@ -24,50 +24,47 @@
   )
 </script>
 
-<!-- Stacked in narrow places; two by two across a wide one. -->
-<div class="@container">
-  <div class="grid gap-x-8 gap-y-4 @2xl:grid-cols-2">
-    {#if quality}
-      <Field label={t('media.qualityLabel')}>
-        {#snippet children({ id })}
-          <Select {id} bind:value={options.quality} options={qualityOptions()} />
+<div class="space-y-5">
+  {#if quality}
+    <Field label={t('media.qualityLabel')}>
+      {#snippet children({ id })}
+        <Select {id} bind:value={options.quality} options={qualityOptions()} class="max-w-sm" />
+      {/snippet}
+    </Field>
+  {/if}
+
+  {#if options.quality === 'audio'}
+    <Field label={t('media.audioFormat')}>
+      {#snippet children({ id })}
+        <Select {id} bind:value={options.audio_format} options={audioOptions} class="max-w-sm" />
+      {/snippet}
+    </Field>
+  {:else if !defaults}
+    <ContainerField bind:value={options.container} />
+  {/if}
+
+  <div class="space-y-3.5">
+    <Toggle bind:checked={options.subtitles} label={t('media.subtitles')} />
+    {#if options.subtitles}
+      <Field label={t('media.subtitleLangs')} hint={t('media.subtitleLangsHint')}>
+        {#snippet children({ id, describedBy })}
+          <TextInput {id} aria-describedby={describedBy} bind:value={options.subtitle_langs} spellcheck={false} />
         {/snippet}
       </Field>
     {/if}
+  </div>
 
-    {#if options.quality === 'audio'}
-      <Field label={t('media.audioFormat')}>
-        {#snippet children({ id })}
-          <Select {id} bind:value={options.audio_format} options={audioOptions} />
-        {/snippet}
-      </Field>
-    {:else if !defaults}
-      <ContainerField bind:value={options.container} />
-    {/if}
-
-    <div class="space-y-3.5 self-start">
-      <Toggle bind:checked={options.subtitles} label={t('media.subtitles')} />
-      {#if options.subtitles}
-        <Field label={t('media.subtitleLangs')} hint={t('media.subtitleLangsHint')}>
-          {#snippet children({ id, describedBy })}
-            <TextInput {id} aria-describedby={describedBy} bind:value={options.subtitle_langs} spellcheck={false} />
-          {/snippet}
-        </Field>
-      {/if}
-    </div>
-
-    <div>
-      <p class="mb-1.5 font-medium">{t('media.sponsorblock')}</p>
-      <Segmented
-        label={t('media.sponsorblock')}
-        bind:value={options.sponsorblock}
-        options={[
-          { value: 'off', label: t('media.sponsorOff') },
-          { value: 'mark', label: t('media.sponsorMark') },
-          { value: 'remove', label: t('media.sponsorRemove') },
-        ]}
-      />
-      <p class="mt-1.5 text-small text-fg-muted">{t('media.sponsorblockHint')}</p>
-    </div>
+  <div>
+    <p class="mb-1.5 font-medium">{t('media.sponsorblock')}</p>
+    <Segmented
+      label={t('media.sponsorblock')}
+      bind:value={options.sponsorblock}
+      options={[
+        { value: 'off', label: t('media.sponsorOff') },
+        { value: 'mark', label: t('media.sponsorMark') },
+        { value: 'remove', label: t('media.sponsorRemove') },
+      ]}
+    />
+    <p class="mt-1.5 text-small text-fg-muted">{t('media.sponsorblockHint')}</p>
   </div>
 </div>

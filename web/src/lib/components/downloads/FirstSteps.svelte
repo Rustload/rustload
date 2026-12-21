@@ -6,6 +6,7 @@
   import { accounts, categories } from '$lib/stores/catalog.svelte'
 
   /** The page before the first download: what to do now, and two things that make it better. */
+  const touch = matchMedia('(pointer: coarse)').matches
   const steps = $derived([
     {
       title: t('first.account'),
@@ -19,11 +20,11 @@
 </script>
 
 <div class="px-4 pt-8 pb-16 sm:px-7 sm:pt-14">
-  <p class="max-w-[17ch] text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.025em] sm:text-[3.25rem]">
+  <p class="max-w-[17ch] text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.025em] sm:text-[2.75rem]">
     {t('first.title')}
   </p>
-  <p class="mt-4 max-w-[52ch] text-lg text-fg-muted">{t('first.body')}</p>
-  <h2 class="mt-14 mb-1 text-fg-muted">{t('first.also')}</h2>
+  <p class="mt-4 max-w-[52ch] text-lg text-fg-muted">{t(touch ? 'first.bodyTouch' : 'first.body')}</p>
+  <h2 class="mt-14 mb-2 text-xl font-semibold heading">{t('first.also')}</h2>
   <ul class="max-w-2xl">
     {#each steps as step (step.path)}
       <li>
@@ -32,7 +33,7 @@
           class="group -mx-4 flex items-center gap-5 px-4 py-4 hover:bg-panel sm:-mx-7 sm:px-7"
         >
           <span class="min-w-0 flex-1">
-            <span class="block text-lg font-semibold">{step.title}</span>
+            <span class="block text-base font-semibold">{step.title}</span>
             <span class="mt-0.5 block text-fg-muted">{step.body}</span>
           </span>
           {#if step.done}

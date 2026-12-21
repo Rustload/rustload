@@ -1,5 +1,6 @@
 <script lang="ts">
   import ArrowDown from '@lucide/svelte/icons/arrow-down'
+  import ChevronDown from '@lucide/svelte/icons/chevron-down'
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
   import X from '@lucide/svelte/icons/x'
   import { slide } from 'svelte/transition'
@@ -55,30 +56,28 @@
   </ul>
 
   {#if more}
-    <div class="space-y-5 px-4 pt-4 pb-1 sm:px-7" transition:slide={{ duration: reduced ? 0 : 150 }}>
-      <div class="flex flex-wrap gap-x-7 gap-y-3">
+    <div
+      class="grid gap-x-14 gap-y-6 border-t border-line px-4 pt-5 pb-2 sm:px-7 @3xl:grid-cols-2"
+      transition:slide={{ duration: reduced ? 0 : 150 }}
+    >
+      <div class="flex max-w-md flex-col items-start gap-3">
         {#if adding.links.length > 1}
           <Checkbox bind:checked={adding.single} label={t('adding.single')} />
         {/if}
+        <Checkbox bind:checked={adding.paused} label={t('adding.paused')} />
         <Checkbox bind:checked={adding.options.create_subfolder} label={t('adding.subfolder')} />
         <Checkbox bind:checked={adding.options.extract} label={t('adding.extract')} />
         {#if adding.options.extract}
           <Checkbox bind:checked={adding.options.delete_archives} label={t('adding.deleteArchives')} />
+          <label class="mt-1 block w-full">
+            <span class="mb-1.5 block font-medium">{t('adding.password')}</span>
+            <TextInput bind:value={adding.options.archive_password} autocomplete="off" spellcheck={false} />
+          </label>
         {/if}
-        <Checkbox bind:checked={adding.paused} label={t('adding.paused')} />
       </div>
-      {#if adding.options.extract}
-        <label class="flex max-w-md items-center gap-3">
-          <span class="shrink-0">{t('adding.password')}</span>
-          <TextInput
-            bind:value={adding.options.archive_password}
-            autocomplete="off"
-            spellcheck={false}
-            class="flex-1"
-          />
-        </label>
+      {#if adding.hasMedia}
+        <div class="max-w-md"><MediaOptionsFields bind:options={adding.media} quality={false} /></div>
       {/if}
-      {#if adding.hasMedia}<MediaOptionsFields bind:options={adding.media} quality={false} />{/if}
     </div>
   {/if}
 
@@ -91,26 +90,28 @@
     <div class="px-4 pt-3 sm:px-7"><Alert>{adding.error}</Alert></div>
   {/if}
 
-  <div class="flex flex-wrap items-center gap-2 px-4 pt-4 pb-5 sm:px-7">
+  <!-- In reach however long the list and the options are. -->
+  <div class="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 bg-panel px-4 pt-4 pb-5 sm:px-7">
     <Select
       bind:value={adding.options.category_id}
       options={categories.options}
       ariaLabel={t('adding.folder')}
-      class="min-w-36 flex-1 sm:max-w-56"
+      class="min-w-44 flex-3 sm:max-w-56"
     />
     {#if adding.hasMedia}
       <Select
         bind:value={adding.media.quality}
         options={qualityOptions()}
         ariaLabel={t('media.qualityLabel')}
-        class="min-w-36 flex-1 sm:max-w-48"
+        class="min-w-28 flex-2 sm:max-w-48"
       />
     {/if}
-    <Button variant="ghost" aria-expanded={more} onclick={() => (more = !more)}>
-      {more ? t('adding.less') : t('adding.more')}
+    <Button variant="ghost" class="max-sm:px-2" aria-expanded={more} onclick={() => (more = !more)}>
+      {t('adding.more')}
+      <ChevronDown size={16} class="transition-transform duration-150 {more ? 'rotate-180' : ''}" aria-hidden="true" />
     </Button>
-    <div class="ml-auto flex items-center gap-2 max-sm:w-full">
-      <Button variant="ghost" onclick={() => adding.clear()}>{t('common.cancel')}</Button>
+    <div class="ml-auto flex items-center gap-2 max-sm:flex-1">
+      <Button variant="ghost" class="max-sm:px-2" onclick={() => adding.clear()}>{t('common.cancel')}</Button>
       <Button
         variant="primary"
         icon={ArrowDown}

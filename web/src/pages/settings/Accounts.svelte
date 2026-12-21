@@ -58,7 +58,7 @@
   }
 </script>
 
-<Panel description={t('settings.accounts.intro')} flush>
+<Panel title={t('settings.accounts.yours')} description={t('settings.accounts.intro')} flush>
   {#snippet actions()}
     <Button size="sm" icon={Plus} onclick={() => (adding = true)} disabled={accounts.providers.length === 0}>
       {t('settings.accounts.add')}
