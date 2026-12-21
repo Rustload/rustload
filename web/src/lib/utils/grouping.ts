@@ -45,7 +45,7 @@ function archiveStem(filename: string): string | null {
 }
 
 /** Key shared by every volume of a multi-part archive, or null for a standalone file. */
-export function archiveSetKey(filename: string): string | null {
+function archiveSetKey(filename: string): string | null {
   return archiveStem(filename)?.toLowerCase() ?? null
 }
 
@@ -59,7 +59,7 @@ function stripExtension(filename: string): string {
 }
 
 /** `Movie.2024.part01.rar` → `Movie.2024`, `backup.7z.001` → `backup`, `video.mkv` → `video`. */
-export function packageNameFromFile(filename: string): string {
+function packageNameFromFile(filename: string): string {
   const stem = archiveStem(filename) ?? stripExtension(filename)
   return stem.replace(TRAILING_SEPARATORS, '') || filename
 }
@@ -72,7 +72,7 @@ function stemOf(link: GrabbedLink): string {
 }
 
 /** Longest common prefix of several names, cut back to a word boundary; null when not meaningful. */
-export function commonName(names: string[]): string | null {
+function commonName(names: string[]): string | null {
   if (names.length < 2) return null
   const first = names[0]
   let length = Math.min(...names.map((n) => n.length))

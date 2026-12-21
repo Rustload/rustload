@@ -2,9 +2,9 @@
   import { clock } from '$lib/stores/ui.svelte'
 
   /** A 24-hour bar highlighting the `start`–`end` window (crossing midnight when `end` < `start`). */
-  type Props = { start: string; end: string; label: string; tone?: 'signal' | 'muted'; compact?: boolean }
+  type Props = { start: string; end: string; label: string; tone?: 'flow' | 'muted'; compact?: boolean }
 
-  let { start, end, label, tone = 'signal', compact = false }: Props = $props()
+  let { start, end, label, tone = 'flow', compact = false }: Props = $props()
 
   function minutes(hhmm: string): number {
     const [h, m] = hhmm.split(':').map(Number)
@@ -38,8 +38,8 @@
 >
   {#each spans as [left, width], i (i)}
     <div
-      class="absolute inset-y-0 border-x {tone === 'signal'
-        ? 'border-signal/60 bg-signal-wash'
+      class="absolute inset-y-0 border-x {tone === 'flow'
+        ? 'border-flow/60 bg-flow/20'
         : 'border-fg-faint/60 bg-fg-faint/25'}"
       style:left="{left}%"
       style:width="{width}%"

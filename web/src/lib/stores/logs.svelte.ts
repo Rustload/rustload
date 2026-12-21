@@ -27,16 +27,6 @@ class Logs {
     this.#flushTimer ??= setTimeout(() => this.#flush(), FLUSH_MS)
   }
 
-  async clear(): Promise<void> {
-    try {
-      await api.logs.clear()
-      this.entries = []
-      this.#pending = []
-    } catch (err) {
-      toasts.error(err)
-    }
-  }
-
   #flush(): void {
     this.#flushTimer = undefined
     const lastId = this.entries.at(-1)?.id ?? -1

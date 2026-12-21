@@ -1,7 +1,5 @@
 <script lang="ts" generics="T extends string">
-  import type { LucideIcon } from '@lucide/svelte'
-
-  type Option = { value: T; label: string; icon?: LucideIcon }
+  type Option = { value: T; label: string }
 
   type Props = {
     value: T
@@ -51,12 +49,9 @@
       tabindex={selected ? 0 : -1}
       data-value={option.value}
       onclick={() => choose(option.value)}
-      class="inline-flex h-7 items-center gap-1.5 rounded-chip px-2.5 text-small font-medium transition-colors
+      class="h-7 rounded-chip px-2.5 text-small font-medium transition-colors
         {selected ? 'bg-raised text-fg shadow-[0_1px_0_var(--line)]' : 'text-fg-muted hover:text-fg'}"
     >
-      {#if option.icon}
-        <option.icon size={14} aria-hidden="true" />
-      {/if}
       {option.label}
     </button>
   {/each}

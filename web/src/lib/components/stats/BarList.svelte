@@ -12,7 +12,7 @@
     <li>
       <div class="flex items-baseline justify-between gap-3 text-small">
         <span class="min-w-0 truncate">{row.label}</span>
-        <span class="shrink-0 num text-fg-muted">
+        <span class="shrink-0 text-fg-muted">
           {format(row.value)}{#if row.detail}<span class="ml-2 text-fg-faint">{row.detail}</span>{/if}
         </span>
       </div>

@@ -11,11 +11,10 @@ import type {
   DiagnosticCheck,
   LinkInfo,
   LogEntry,
-  LogLevel,
   MediaStatus,
-  MoveTarget,
   NotificationTarget,
   Package,
+  Plugin,
   PackagePatch,
   Provider,
   RestoreResult,
@@ -42,7 +41,8 @@ const del = (path: string, query?: Parameters<typeof apiUrl>[1]) => request<void
 export const api = {
   auth: {
     status: () => get<AuthStatus>('auth/status'),
-    setup: (username: string, password: string) => post<{ user: User }>('auth/setup', { username, password }),
+    setup: (username: string, password: string, code?: string) =>
+      post<{ user: User }>('auth/setup', { username, password, code }),
     login: (username: string, password: string, remember: boolean) =>
       post<{ user: User }>('auth/login', { username, password, remember }),
     logout: () => post('auth/logout'),
@@ -59,7 +59,6 @@ export const api = {
 
   packages: {
     list: () => get<Packages>('packages'),
-    add: (req: AddRequest) => post<Packages>('packages', req),
     addBatch: (packages: AddRequest[]) => post<Packages>('packages/batch', { packages }),
     addTorrents: (files: File[], options: AddOptions) => {
       const form = new FormData()
@@ -73,7 +72,7 @@ export const api = {
     resume: (id: number) => post<Package>(`packages/${id}/resume`),
     retry: (id: number) => post<Package>(`packages/${id}/retry`),
     extract: (id: number) => post<Package>(`packages/${id}/extract`),
-    move: (id: number, to: MoveTarget) => post(`packages/${id}/move`, { to }),
+    moveToTop: (id: number) => post(`packages/${id}/move`, { to: 'top' }),
     reorder: (ids: number[]) => post('packages/reorder', { ids }),
   },
 
@@ -85,8 +84,13 @@ export const api = {
   },
 
   history: {
-    list: (q: string, limit: number, offset: number) =>
-      get<{ items: Package[]; total: number }>('history', { q, limit, offset }),
+    list: (q: string, limit: number, offset: number, category: number | null) =>
+      get<{ items: Package[]; total: number }>('history', {
+        q,
+        limit,
+        offset,
+        category_id: category ?? undefined,
+      }),
     clear: () => del('history'),
     remove: (id: number, files: boolean) => del(`history/${id}`, { files: files || undefined }),
     redownload: (id: number) => post<Packages>(`history/${id}/redownload`),
@@ -98,6 +102,18 @@ export const api = {
     update: (id: number, input: CategoryInput) => put<Category>(`categories/${id}`, input),
     remove: (id: number) => del(`categories/${id}`),
     reorder: (ids: number[]) => post('categories/reorder', { ids }),
+    /** Where a download with this name would go. */
+    preview: (name: string) =>
+      get<{ category_id: number | null; path: string }>(`categories/preview?name=${encodeURIComponent(name)}`),
+  },
+
+  plugins: {
+    list: () => get<{ plugins: Plugin[] }>('plugins'),
+    update: (id: string, changes: { enabled?: boolean; settings?: Record<string, string | boolean> }) =>
+      put(`plugins/${id}`, changes),
+    test: (id: string) => post<{ message: string }>(`plugins/${id}/test`),
+    install: (url: string) => post('plugins', { url }),
+    remove: (id: string) => del(`plugins/${id}`),
   },
 
   accounts: {
@@ -116,8 +132,7 @@ export const api = {
   },
 
   logs: {
-    list: (limit: number, level?: LogLevel) => get<{ entries: LogEntry[] }>('logs', { limit, level }),
-    clear: () => del('logs'),
+    list: (limit: number) => get<{ entries: LogEntry[] }>('logs', { limit }),
     fileUrl: () => apiUrl('logs/file'),
   },
 

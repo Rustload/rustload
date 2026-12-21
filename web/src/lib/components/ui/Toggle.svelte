@@ -7,18 +7,9 @@
     hint?: string
     disabled?: boolean
     onchange?: (checked: boolean) => void
-    class?: string
   }
 
-  let {
-    checked = $bindable(),
-    label,
-    ariaLabel,
-    hint,
-    disabled = false,
-    onchange,
-    class: className = '',
-  }: Props = $props()
+  let { checked = $bindable(), label, ariaLabel, hint, disabled = false, onchange }: Props = $props()
 
   const id = $props.id()
 
@@ -50,7 +41,7 @@
 {/snippet}
 
 {#if label}
-  <div class="flex items-start justify-between gap-6 {className}">
+  <div class="flex items-start justify-between gap-6">
     <div class="min-w-0">
       <label id="{id}-label" for="{id}-switch" class="block font-medium text-fg">{label}</label>
       {#if hint}

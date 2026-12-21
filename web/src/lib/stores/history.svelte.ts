@@ -1,81 +1,111 @@
 import { api, type Package } from '$lib/api'
 import { runWithToast, toasts } from './toasts.svelte'
 
-export const HISTORY_PAGE_SIZE = 25
+const PAGE = 40
+/** The most the server gives at once. */
+const MAX = 500
 
+/** Finished packages, newest first; more are fetched as the list is scrolled. */
 class History {
   items = $state<Package[]>([])
+  /** Packages matching the search and folder shown. */
   total = $state(0)
-  query = $state('')
-  page = $state(0)
+  /** Every finished package, whatever is shown. */
+  count = $state(0)
   loading = $state(false)
+  /** The last request failed: it is tried again when the user asks for more, or after a change. */
+  failed = $state(false)
+  /** What is on screen is about to be fetched again. */
+  stale = $state(false)
   loaded = $state(false)
+  more = $derived(this.items.length < this.total)
 
-  pages = $derived(Math.max(1, Math.ceil(this.total / HISTORY_PAGE_SIZE)))
-  /** Bumped on every change, so other views (the dashboard) know when to refetch. */
-  version = $state(0)
-
-  /** Number of mounted views; invalidations only refetch while someone is looking. */
-  #viewers = 0
-  #stale = true
+  #query = ''
+  #folder: number | null = null
   #timer: ReturnType<typeof setTimeout> | undefined
   #requestId = 0
 
-  async load(): Promise<void> {
+  /** Shows the packages matching a search and a folder. */
+  show(query: string, folder: number | null): void {
+    query = query.trim()
+    if (query === this.#query && folder === this.#folder) return
+    const typing = query !== this.#query
+    this.#query = query
+    this.#folder = folder
+    if (this.loaded) this.#later(typing ? 200 : 0, PAGE)
+  }
+
+  /** Something changed on the server: fetches again what is on screen. */
+  invalidate(delay = 200): void {
+    this.#later(delay, Math.max(PAGE, this.items.length))
+  }
+
+  async load(limit = PAGE): Promise<void> {
     const requestId = ++this.#requestId
     this.loading = true
+    this.failed = false
     try {
-      const { items, total } = await api.history.list(
-        this.query.trim(),
-        HISTORY_PAGE_SIZE,
-        this.page * HISTORY_PAGE_SIZE,
-      )
-      if (requestId !== this.#requestId) return
+      const items: Package[] = []
+      let total = 0
+      do {
+        const page = await api.history.list(this.#query, Math.min(limit, MAX), items.length, this.#folder)
+        if (requestId !== this.#requestId) return
+        items.push(...page.items)
+        total = page.items.length ? page.total : items.length
+      } while (items.length < Math.min(limit, total))
       this.items = items
-      this.total = total
+      this.#counted(total)
       this.loaded = true
-      this.#stale = false
-      if (this.page > 0 && this.page >= this.pages) {
-        this.page = this.pages - 1
-        await this.load()
-      }
+      this.stale = false
     } catch (err) {
-      if (requestId === this.#requestId) toasts.error(err)
+      if (requestId === this.#requestId) this.#fail(err)
     } finally {
       if (requestId === this.#requestId) this.loading = false
     }
   }
 
-  invalidate(delay = 200): void {
-    this.version++
-    this.#stale = true
-    if (this.#viewers === 0) return
-    clearTimeout(this.#timer)
-    this.#timer = setTimeout(() => this.load(), delay)
-  }
-
-  /** Registers a mounted view; returns the cleanup for `$effect`. */
-  attach(): () => void {
-    this.#viewers++
-    if (this.#stale) this.load()
-    return () => {
-      this.#viewers--
+  async loadMore(): Promise<void> {
+    if (this.loading || !this.more) return
+    const requestId = ++this.#requestId
+    this.loading = true
+    this.failed = false
+    try {
+      const page = await api.history.list(this.#query, PAGE, this.items.length, this.#folder)
+      if (requestId !== this.#requestId) return
+      const known = new Set(this.items.map((p) => p.id))
+      this.items.push(...page.items.filter((p) => !known.has(p.id)))
+      this.#counted(page.total)
+    } catch (err) {
+      if (requestId === this.#requestId) this.#fail(err)
+    } finally {
+      if (requestId === this.#requestId) this.loading = false
     }
   }
 
-  search(query: string): void {
-    this.query = query
-    this.page = 0
-    this.invalidate(250)
+  package(id: number): Package | undefined {
+    return this.items.find((p) => p.id === id)
   }
 
-  goTo(page: number): void {
-    this.page = Math.min(Math.max(0, page), this.pages - 1)
-    this.load()
+  async run(action: () => Promise<unknown>): Promise<boolean> {
+    const ok = await runWithToast(action)
+    if (ok) this.invalidate(0)
+    return ok
   }
 
-  async run(action: () => Promise<unknown>): Promise<void> {
-    if (await runWithToast(action)) this.invalidate(0)
+  #later(delay: number, limit: number): void {
+    this.stale = true
+    clearTimeout(this.#timer)
+    this.#timer = setTimeout(() => this.load(limit), delay)
+  }
+
+  #fail(err: unknown): void {
+    this.failed = true
+    toasts.error(err)
+  }
+
+  #counted(total: number): void {
+    this.total = total
+    if (!this.#query && this.#folder === null) this.count = total
   }
 }
 

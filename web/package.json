@@ -17,10 +17,10 @@
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "preview": "vite preview",
     "format": "prettier --write .",
-    "lint": "prettier --check . && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+    "lint": "prettier --check . && node scripts/check-phrases.mjs && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
   },
   "devDependencies": {
-    "@fontsource-variable/archivo": "^5.3.0",
+    "@fontsource-variable/mona-sans": "^5.3.1",
     "@lucide/svelte": "^1.85.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
     "@tailwindcss/vite": "^4.3.5",

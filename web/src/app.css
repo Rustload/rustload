@@ -1,71 +1,137 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/mona-sans/wdth.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Design tokens — see web/DESIGN.md and docs/brand/README.md.
- * Light theme is "aluminium", dark theme is "steel". The signal colour (oxide in light, ember in
- * dark) is reserved for things that are moving: live transfers and the primary action.
+ * Design tokens — see web/DESIGN.md.
+ * One idea carries the interface: the coloured rail on the left feeds the list, and every download is
+ * a shape of the same colour growing out of it. That colour (`--flow`) means "moving": while
+ * everything is paused (`.at-rest` on the root) the rail and the fills turn to steel together.
+ *
+ * Six variants change it, with greys of the same family: three light (rust, cobalt, verdigris) and
+ * three dark (ember, abyss, violet). `lib/themes.ts` lists them; `[data-variant]` picks one.
  */
 :root {
-  --bg: #e8ecef;
-  --panel: #f5f7f8;
+  --bg: #ffffff;
+  --panel: #f6f7f7;
   --raised: #ffffff;
-  --sunken: #dfe4e8;
-  --line: #cdd5dc;
-  --line-strong: #b3bec7;
-  --fg: #18212a;
-  --fg-muted: #56636f;
-  --fg-faint: #7d8994;
+  --sunken: #eff1f1;
+  --line: #e2e4e4;
+  --line-strong: #c1c5c5;
+  --fg: #191512;
+  --fg-muted: #5f5a57;
+  --fg-faint: #746f6b;
+  --flow: #bf4417;
+  --flow-ink: #a83a12;
+  --on-flow: #ffffff;
+  --on-flow-muted: rgb(255 255 255 / 0.84);
+  --hatch: color-mix(in srgb, var(--fg) 12%, transparent);
+  --work: #d3d7d7;
   --brand: #c24e1b;
-  --signal: #c24e1b;
-  --signal-ink: #a6420f;
-  --signal-fg: #ffffff;
-  --signal-wash: color-mix(in oklab, #c24e1b 13%, transparent);
-  --ok: #1f8a5b;
-  --ok-wash: color-mix(in oklab, #1f8a5b 13%, transparent);
-  --bad: #c22f55;
+  --ok: #1b7a50;
+  --ok-wash: color-mix(in oklab, #1b7a50 11%, transparent);
+  --bad: #a8123c;
   --bad-fg: #ffffff;
-  --bad-wash: color-mix(in oklab, #c22f55 12%, transparent);
-  --info: #2f6db5;
-  --info-wash: color-mix(in oklab, #2f6db5 12%, transparent);
-  --warn: #8a6400;
-  --warn-wash: color-mix(in oklab, #c79a2a 16%, transparent);
-  --focus: #2f6db5;
-  --overlay: rgb(24 33 42 / 0.45);
-  --shadow-pop: 0 1px 2px rgb(24 33 42 / 0.08), 0 12px 32px -8px rgb(24 33 42 / 0.25);
+  --bad-wash: color-mix(in oklab, #a8123c 9%, transparent);
+  --info: var(--fg-muted);
+  --info-wash: var(--sunken);
+  --warn: #7d5a00;
+  --warn-wash: color-mix(in oklab, #c79a2a 17%, transparent);
+  --overlay: color-mix(in srgb, var(--fg) 45%, transparent);
+  --shadow-pop: 0 1px 2px rgb(20 18 16 / 0.1), 0 14px 36px -10px rgb(20 18 16 / 0.3);
   color-scheme: light;
 }
 
+[data-variant='cobalt'] {
+  --panel: #f5f7fc;
+  --sunken: #ebeff8;
+  --line: #dde3f0;
+  --line-strong: #b8c2d8;
+  --fg: #10172b;
+  --fg-muted: #525b73;
+  --fg-faint: #68718a;
+  --flow: #2348c5;
+  --flow-ink: #2145bd;
+  --work: #ccd4e6;
+}
+
+[data-variant='verdigris'] {
+  --bg: #fcfdf9;
+  --panel: #f3f6ef;
+  --sunken: #e8ede3;
+  --line: #d9e0d3;
+  --line-strong: #b4bfad;
+  --fg: #13201b;
+  --fg-muted: #4e5e56;
+  --fg-faint: #63726a;
+  --flow: #0b6a58;
+  --flow-ink: #0a6152;
+  --work: #c8d2c4;
+}
+
 .dark {
-  --bg: #1c242c;
-  --panel: #222c35;
-  --raised: #2a3540;
-  --sunken: #182027;
-  --line: #34414d;
-  --line-strong: #465563;
-  --fg: #e4e9ed;
-  --fg-muted: #93a1ad;
-  --fg-faint: #6b7a87;
+  --bg: #17110f;
+  --panel: #1e1613;
+  --raised: #2a1f1a;
+  --sunken: #261c18;
+  --line: #34271f;
+  --line-strong: #5a473d;
+  --fg: #f5eeea;
+  --fg-muted: #b3a49b;
+  --fg-faint: #9a8a81;
+  --flow: #ab3f16;
+  --flow-ink: #ff9463;
+  --work: #4a3a32;
   --brand: #f27318;
-  --signal: #f27318;
-  --signal-ink: #ff9150;
-  --signal-fg: #1f0f04;
-  --signal-wash: color-mix(in oklab, #f27318 12%, transparent);
-  --ok: #45c08e;
-  --ok-wash: color-mix(in oklab, #45c08e 12%, transparent);
-  --bad: #f2738a;
+  --ok: #74cfa1;
+  --ok-wash: color-mix(in oklab, #74cfa1 13%, transparent);
+  --bad: #ff8fa6;
   --bad-fg: #2b0711;
-  --bad-wash: color-mix(in oklab, #f2738a 12%, transparent);
-  --info: #79aee9;
-  --info-wash: color-mix(in oklab, #79aee9 12%, transparent);
-  --warn: #dcb862;
-  --warn-wash: color-mix(in oklab, #dcb862 12%, transparent);
-  --focus: #79aee9;
-  --overlay: rgb(10 14 18 / 0.6);
-  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 40px -10px rgb(0 0 0 / 0.55);
+  --bad-wash: color-mix(in oklab, #ff8fa6 13%, transparent);
+  --warn: #e0bb66;
+  --warn-wash: color-mix(in oklab, #e0bb66 13%, transparent);
+  --overlay: rgb(0 0 0 / 0.6);
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.35), 0 16px 40px -10px rgb(0 0 0 / 0.6);
   color-scheme: dark;
+}
+
+[data-variant='abyss'] {
+  --bg: #0a1416;
+  --panel: #0f1c1f;
+  --raised: #182a2e;
+  --sunken: #15262a;
+  --line: #213539;
+  --line-strong: #3f5a60;
+  --fg: #e8f2f3;
+  --fg-muted: #98adb1;
+  --fg-faint: #7f959a;
+  --flow: #0c6d7c;
+  --flow-ink: #5cc9da;
+  --work: #2b4348;
+}
+
+[data-variant='violet'] {
+  --bg: #13101c;
+  --panel: #1a1626;
+  --raised: #282138;
+  --sunken: #221c31;
+  --line: #312945;
+  --line-strong: #564a74;
+  --fg: #f1eef8;
+  --fg-muted: #aca3c2;
+  --fg-faint: #9188a9;
+  --flow: #6040c4;
+  --flow-ink: #b39bff;
+  --work: #40365a;
+}
+
+/* Paused, or cut off from the server: nothing moves, so nothing is coloured. */
+:root.at-rest {
+  --flow: #596166;
+}
+:root.dark.at-rest {
+  --flow: #434a4e;
 }
 
 @theme inline {
@@ -78,11 +144,10 @@
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
   --color-fg-faint: var(--fg-faint);
-  --color-brand: var(--brand);
-  --color-signal: var(--signal);
-  --color-signal-ink: var(--signal-ink);
-  --color-signal-fg: var(--signal-fg);
-  --color-signal-wash: var(--signal-wash);
+  --color-flow: var(--flow);
+  --color-on-flow: var(--on-flow);
+  --color-on-flow-muted: var(--on-flow-muted);
+  --color-work: var(--work);
   --color-ok: var(--ok);
   --color-ok-wash: var(--ok-wash);
   --color-bad: var(--bad);
@@ -97,36 +162,30 @@
 }
 
 @theme {
-  --color-oxide: #c24e1b;
-  --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
-  /* Titles use the system's own interface face: Segoe UI, San Francisco, Roboto... */
-  --font-heading: system-ui, -apple-system, 'Segoe UI Variable Display', 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Mona Sans Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace;
   /* Body text is 0.875rem (`text-sm`); these sit around it. */
   --text-micro: 0.6875rem;
   --text-small: 0.8125rem;
   --text-lead: 0.9375rem;
-  --radius-chip: 4px;
-  --radius-control: 6px;
-  --radius-panel: 10px;
+  --radius-chip: 6px;
+  --radius-control: 8px;
+  --radius-panel: 12px;
 }
 
-/* Numbers are condensed, words are not. */
-@utility num {
-  font-stretch: 78%;
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1;
-}
-
+/* Big figures are condensed, everything else keeps the width of the text. */
 @utility readout {
-  font-stretch: 64%;
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1;
-  letter-spacing: -0.01em;
+  font-stretch: 78%;
+  letter-spacing: -0.03em;
 }
 
 @utility heading {
-  font-family: var(--font-heading);
+  letter-spacing: -0.012em;
+}
+
+/* A transfer at the debrid service: nothing is arriving here yet. */
+@utility hatched {
+  background: repeating-linear-gradient(115deg, var(--hatch) 0 6px, transparent 6px 12px);
 }
 
 @layer base {
@@ -140,18 +199,20 @@
     color: var(--fg);
     font-family: var(--font-sans);
     font-size: 0.875rem;
+    font-weight: 450;
     line-height: 1.45;
+    word-spacing: 0.05em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   :focus-visible {
-    outline: 2px solid var(--focus);
+    outline: 2px solid var(--fg);
     outline-offset: 2px;
   }
 
   ::selection {
-    background: color-mix(in oklab, var(--info) 35%, transparent);
+    background: color-mix(in oklab, var(--flow) 30%, transparent);
   }
 
   button,

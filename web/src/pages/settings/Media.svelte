@@ -4,7 +4,9 @@
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
   import { onMount } from 'svelte'
   import { api, type MediaStatus } from '$lib/api'
-  import MediaOptionsFields from '$lib/components/add/MediaOptionsFields.svelte'
+  import ContainerField from '$lib/components/media/ContainerField.svelte'
+  import MediaOptionsFields from '$lib/components/media/MediaOptionsFields.svelte'
+  import Advanced from '$lib/components/ui/Advanced.svelte'
   import Button from '$lib/components/ui/Button.svelte'
   import Field from '$lib/components/ui/Field.svelte'
   import Panel from '$lib/components/ui/Panel.svelte'
@@ -39,7 +41,6 @@
   )
   let installing = $state(false)
   let installingFfmpeg = $state(false)
-  let advanced = $state(false)
 
   async function refresh() {
     try {
@@ -95,7 +96,7 @@
         <dd class="flex min-w-0 items-center gap-2">
           {#if ytdlp}
             <CircleCheck size={15} class="shrink-0 text-ok" aria-hidden="true" />
-            <span class="num">{ytdlp.version ?? '?'}</span>
+            <span>{ytdlp.version ?? '?'}</span>
             {#if updateAvailable}
               <span class="shrink-0 text-small text-info">
                 {t('settings.media.updateAvailable', { version: status.latest_version ?? '' })}
@@ -118,7 +119,7 @@
         <dd class="flex min-w-0 items-center gap-2">
           {#if status.ffmpeg}
             <CircleCheck size={15} class="shrink-0 text-ok" aria-hidden="true" />
-            <span class="num">{status.ffmpeg.version ?? '?'}</span>
+            <span>{status.ffmpeg.version ?? '?'}</span>
             <span class="truncate font-mono text-xs text-fg-faint">{status.ffmpeg.path}</span>
           {:else}
             <TriangleAlert size={15} class="shrink-0 text-warn" aria-hidden="true" />
@@ -162,10 +163,13 @@
 </Panel>
 
 <Panel title={t('settings.media.defaults')} description={t('settings.media.defaultsHint')}>
-  <MediaOptionsFields bind:options={m.defaults} full />
+  <MediaOptionsFields bind:options={m.defaults} defaults />
 </Panel>
 
-<Panel title={t('settings.media.advanced')}>
+<Advanced>
+  <ContainerField bind:value={m.defaults.container} />
+  <Toggle bind:checked={m.defaults.embed_metadata} label={t('media.embedMetadata')} />
+  <Toggle bind:checked={m.defaults.embed_thumbnail} label={t('media.embedThumbnail')} />
   <Toggle
     bind:checked={m.generic_pages}
     label={t('settings.media.genericPages')}
@@ -183,32 +187,28 @@
       />
     {/snippet}
   </Field>
-  {#if advanced}
-    <Field label={t('settings.media.extraArgs')} hint={t('settings.media.extraArgsHint')} optional>
-      {#snippet children({ id, describedBy })}
-        <TextInput
-          {id}
-          aria-describedby={describedBy}
-          bind:value={m.extra_args}
-          mono
-          spellcheck={false}
-          placeholder="--geo-bypass"
-        />
+  <Field label={t('settings.media.extraArgs')} hint={t('settings.media.extraArgsHint')} optional>
+    {#snippet children({ id, describedBy })}
+      <TextInput
+        {id}
+        aria-describedby={describedBy}
+        bind:value={m.extra_args}
+        mono
+        spellcheck={false}
+        placeholder="--geo-bypass"
+      />
+    {/snippet}
+  </Field>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <Field label={t('settings.media.ytdlpPath')} optional>
+      {#snippet children({ id })}
+        <TextInput {id} bind:value={m.ytdlp_path} mono spellcheck={false} placeholder={t('settings.media.auto')} />
       {/snippet}
     </Field>
-    <div class="grid gap-4 sm:grid-cols-2">
-      <Field label={t('settings.media.ytdlpPath')} optional>
-        {#snippet children({ id })}
-          <TextInput {id} bind:value={m.ytdlp_path} mono spellcheck={false} placeholder={t('settings.media.auto')} />
-        {/snippet}
-      </Field>
-      <Field label={t('settings.media.ffmpegPath')} optional>
-        {#snippet children({ id })}
-          <TextInput {id} bind:value={m.ffmpeg_path} mono spellcheck={false} placeholder={t('settings.media.auto')} />
-        {/snippet}
-      </Field>
-    </div>
-  {:else}
-    <Button size="sm" variant="ghost" onclick={() => (advanced = true)}>{t('settings.media.showAdvanced')}</Button>
-  {/if}
-</Panel>
+    <Field label={t('settings.media.ffmpegPath')} optional>
+      {#snippet children({ id })}
+        <TextInput {id} bind:value={m.ffmpeg_path} mono spellcheck={false} placeholder={t('settings.media.auto')} />
+      {/snippet}
+    </Field>
+  </div>
+</Advanced>

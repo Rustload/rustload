@@ -42,7 +42,7 @@
     transition-colors focus-within:border-info focus-within:ring-2 focus-within:ring-info/25 hover:border-line-strong"
 >
   {#each values as value (value)}
-    <span class="inline-flex h-6 items-center gap-1 rounded-chip border border-line bg-raised pr-1 pl-2 num text-small">
+    <span class="inline-flex h-6 items-center gap-1 rounded-chip border border-line bg-raised pr-1 pl-2 text-small">
       {value}
       <IconButton
         icon={X}

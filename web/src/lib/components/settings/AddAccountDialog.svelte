@@ -64,6 +64,8 @@
   onDestroy(stopPolling)
 
   const credentials = $derived(provider?.auth === 'credentials')
+  /** put.io gives a token with an application one creates there. */
+  const byToken = $derived(provider?.id === 'putio')
   const ready = $derived(credentials ? !!username.trim() && !!password : !!apiKey.trim())
   const groups = $derived(
     (['debrid', 'hoster'] as const)
@@ -125,8 +127,10 @@
     error = null
     deviceExpired = false
     try {
-      device = await api.accounts.deviceStart(current.id)
-      const token = device.poll_token
+      const started = await api.accounts.deviceStart(current.id)
+      if (!open || provider !== current || method !== 'device') return
+      device = started
+      const token = started.poll_token
       stopPolling()
       pollTimer = setInterval(async () => {
         try {
@@ -140,7 +144,10 @@
             deviceExpired = true
           }
         } catch (err) {
+          // The connection comes back by itself; anything else needs a new code.
+          if (err instanceof ApiError && err.code === 'NETWORK') return
           stopPolling()
+          device = null
           error = errorMessage(err)
         }
       }, 5000)
@@ -253,8 +260,10 @@
           </Field>
         {:else}
           <Field
-            label={t('settings.accounts.apiKey')}
-            hint={t('settings.accounts.apiKeyHint', { provider: provider.name })}
+            label={t(byToken ? 'settings.accounts.token' : 'settings.accounts.apiKey')}
+            hint={byToken
+              ? t('settings.accounts.tokenHint')
+              : t('settings.accounts.apiKeyHint', { provider: provider.name })}
           >
             {#snippet children({ id, describedBy })}
               <TextInput
@@ -270,14 +279,16 @@
             {/snippet}
           </Field>
           <Button size="sm" variant="ghost" icon={ExternalLink} href={provider.api_key_url} external class="-ml-2.5">
-            {t('settings.accounts.apiKeyLink')}
+            {byToken
+              ? t('settings.accounts.deviceOpen', { provider: provider.name })
+              : t('settings.accounts.apiKeyLink')}
           </Button>
         {/if}
       </form>
     {:else if device && !deviceExpired}
       <div class="rounded-control border border-line bg-sunken px-5 py-5 text-center">
         <p class="text-fg-muted">{t('settings.accounts.deviceStep', { provider: provider.name })}</p>
-        <p class="my-4 readout text-5xl tracking-[0.12em] select-all">{device.user_code}</p>
+        <p class="my-4 text-5xl readout tracking-[0.12em] select-all">{device.user_code}</p>
         <Button variant="secondary" icon={ExternalLink} href={device.verification_url} external>
           {t('settings.accounts.deviceOpen', { provider: provider.name })}
         </Button>

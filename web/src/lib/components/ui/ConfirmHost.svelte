@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte'
   import { t } from '$lib/i18n/index.svelte'
   import { ui } from '$lib/stores/ui.svelte'
   import Button from './Button.svelte'
@@ -20,9 +21,11 @@
     }
   })
 
-  function answer(confirmed: boolean) {
+  async function answer(confirmed: boolean) {
     answered = true
     open = false
+    // Closed before it goes away, the dialog gives the focus back.
+    await tick()
     ui.answerConfirm({ confirmed, checked })
   }
 

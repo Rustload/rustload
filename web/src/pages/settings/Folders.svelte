@@ -6,7 +6,7 @@
   import Star from '@lucide/svelte/icons/star'
   import Trash2 from '@lucide/svelte/icons/trash-2'
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
-  import type { Category } from '$lib/api'
+  import { api, type Category } from '$lib/api'
   import CategoryDialog from '$lib/components/settings/CategoryDialog.svelte'
   import Badge from '$lib/components/ui/Badge.svelte'
   import Button from '$lib/components/ui/Button.svelte'
@@ -14,17 +14,34 @@
   import Menu from '$lib/components/ui/Menu.svelte'
   import NumberInput from '$lib/components/ui/NumberInput.svelte'
   import Panel from '$lib/components/ui/Panel.svelte'
+  import TextInput from '$lib/components/ui/TextInput.svelte'
   import Toggle from '$lib/components/ui/Toggle.svelte'
   import { t } from '$lib/i18n/index.svelte'
   import { auth } from '$lib/stores/auth.svelte'
   import { categories } from '$lib/stores/catalog.svelte'
   import { settings } from '$lib/stores/settings.svelte'
   import { runWithToast } from '$lib/stores/toasts.svelte'
-  import { system } from '$lib/stores/system.svelte'
+  import { status } from '$lib/stores/status.svelte'
   import { ui } from '$lib/stores/ui.svelte'
   import { formatBytes } from '$lib/utils/format'
 
   const storage = $derived(settings.draft!.storage)
+
+  // Where a name typed in the test field would go, asked again when the folders change.
+  let sample = $state('')
+  let placed = $state<string | null>(null)
+  $effect(() => {
+    const name = sample.trim()
+    void categories.list
+    if (!name) return
+    const timer = setTimeout(() => {
+      api.categories
+        .preview(name)
+        .then(({ path }) => (placed = path))
+        .catch(() => (placed = null))
+    }, 200)
+    return () => clearTimeout(timer)
+  })
 
   let editing = $state<Category | null>(null)
   let dialogOpen = $state(false)
@@ -41,6 +58,8 @@
         path: category.path,
         extensions: category.extensions,
         pattern: category.pattern,
+        kind: category.kind,
+        layout: category.layout,
         is_default: true,
       }),
     )
@@ -73,7 +92,7 @@
   {#snippet actions()}
     <Button size="sm" icon={Plus} onclick={() => open(null)}>{t('settings.folders.add')}</Button>
   {/snippet}
-  <ul class="divide-y divide-line border-t border-line">
+  <ul class="divide-y divide-line">
     {#each categories.list as category, i (category.id)}
       <li class="flex items-center gap-3 py-3 pr-3 pl-5">
         <div class="min-w-0 flex-1">
@@ -93,6 +112,11 @@
             </p>
           {/if}
           <p class="mt-1.5 flex flex-wrap gap-1">
+            {#if category.kind}
+              <span class="rounded-chip bg-sunken px-1.5 text-xs text-fg">
+                {t(`settings.folders.kinds.${category.kind}`)}
+              </span>
+            {/if}
             {#if category.pattern}
               <span class="rounded-chip bg-sunken px-1.5 text-xs text-fg-muted">
                 {t('settings.folders.ruleChip')}
@@ -100,12 +124,12 @@
               </span>
             {/if}
             {#each category.extensions.slice(0, 10) as ext (ext)}
-              <span class="rounded-chip bg-sunken px-1.5 num text-xs text-fg-muted">{ext}</span>
+              <span class="rounded-chip bg-sunken px-1.5 text-xs text-fg-muted">{ext}</span>
             {/each}
             {#if category.extensions.length > 10}
-              <span class="px-1 num text-xs text-fg-faint">+{category.extensions.length - 10}</span>
+              <span class="px-1 text-xs text-fg-faint">+{category.extensions.length - 10}</span>
             {/if}
-            {#if !category.pattern && !category.extensions.length}
+            {#if !category.kind && !category.pattern && !category.extensions.length}
               <span class="text-xs text-fg-faint">
                 {category.is_default ? t('settings.folders.catchAll') : t('settings.folders.manualOnly')}
               </span>
@@ -122,13 +146,13 @@
               onselect: () => makeDefault(category),
             },
             {
-              label: t('queue.moveUp'),
+              label: t('settings.moveUp'),
               icon: ArrowUp,
               disabled: i === 0,
               onselect: () => runWithToast(() => categories.move(i, -1)),
             },
             {
-              label: t('queue.moveDown'),
+              label: t('settings.moveDown'),
               icon: ArrowDown,
               disabled: i === categories.list.length - 1,
               onselect: () => runWithToast(() => categories.move(i, 1)),
@@ -146,6 +170,18 @@
       </li>
     {/each}
   </ul>
+  <div class="border-t border-line px-5 py-4">
+    <TextInput
+      bind:value={sample}
+      placeholder={t('settings.folders.tryPlaceholder')}
+      aria-label={t('settings.folders.try')}
+    />
+    {#if sample.trim() && placed}
+      <p class="mt-2 text-small break-all">→ {placed}</p>
+    {:else}
+      <p class="mt-2 text-small text-fg-muted">{t('settings.folders.try')}</p>
+    {/if}
+  </div>
 </Panel>
 
 <CategoryDialog category={editing} bind:open={dialogOpen} />
@@ -153,8 +189,8 @@
 <Panel title={t('settings.folders.guard')} description={t('settings.folders.guardHint')}>
   <Field
     label={t('settings.folders.minFree')}
-    hint={system.info?.disk
-      ? t('settings.folders.freeNow', { free: formatBytes(system.info.disk.free) })
+    hint={status.diskFree !== null
+      ? t('settings.folders.freeNow', { free: formatBytes(status.diskFree) })
       : t('settings.folders.minFreeOff')}
   >
     {#snippet children({ id, describedBy })}

@@ -8,9 +8,7 @@
     open: boolean
     title: string
     description?: string
-    size?: 'sm' | 'md' | 'lg' | 'xl'
-    /** The body manages its own scrolling: no padding, a flex column on screens wider than a phone. */
-    fill?: boolean
+    size?: 'sm' | 'md'
     /** Called after the dialog closed, whatever the reason (Escape, backdrop, close button). */
     onclose?: () => void
     /** CSS selector of the element to focus when opening (defaults to the first focusable one). */
@@ -19,22 +17,12 @@
     footer?: Snippet
   }
 
-  let {
-    open = $bindable(),
-    title,
-    description,
-    size = 'md',
-    fill = false,
-    onclose,
-    initialFocus,
-    children,
-    footer,
-  }: Props = $props()
+  let { open = $bindable(), title, description, size = 'md', onclose, initialFocus, children, footer }: Props = $props()
 
   let dialog: HTMLDialogElement | undefined = $state()
   const id = $props.id()
 
-  const widths = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-6xl' }
+  const widths = { sm: 'max-w-md', md: 'max-w-xl' }
   const height = 'max-h-[min(90dvh,52rem)]'
 
   $effect(() => {
@@ -72,18 +60,14 @@
     <div class="flex {height} flex-col">
       <header class="flex items-start justify-between gap-4 px-5 pt-4 pb-3">
         <div class="min-w-0">
-          <h2 id="{id}-title" class="heading text-lg font-semibold">{title}</h2>
+          <h2 id="{id}-title" class="text-lg font-semibold heading">{title}</h2>
           {#if description}
             <p id="{id}-description" class="mt-1 text-fg-muted">{description}</p>
           {/if}
         </div>
         <IconButton icon={X} label={t('common.close')} size="sm" class="-mr-1.5" onclick={() => dialog?.close()} />
       </header>
-      <div
-        class="min-h-0 flex-1 {fill
-          ? 'overflow-y-auto sm:flex sm:flex-col sm:overflow-hidden'
-          : 'overflow-y-auto px-5 pb-5'}"
-      >
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
         {@render children()}
       </div>
       {#if footer}

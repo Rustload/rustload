@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { ApiError, type Category } from '$lib/api'
+  import { ApiError, type Category, type CategoryKind } from '$lib/api'
   import { t } from '$lib/i18n/index.svelte'
   import { auth } from '$lib/stores/auth.svelte'
   import { categories } from '$lib/stores/catalog.svelte'
@@ -9,6 +9,7 @@
   import Button from '../ui/Button.svelte'
   import Dialog from '../ui/Dialog.svelte'
   import Field from '../ui/Field.svelte'
+  import Segmented from '../ui/Segmented.svelte'
   import TagInput from '../ui/TagInput.svelte'
   import TextInput from '../ui/TextInput.svelte'
   import Toggle from '../ui/Toggle.svelte'
@@ -20,6 +21,8 @@
   let path = $state('')
   let extensions = $state<string[]>([])
   let pattern = $state('')
+  let kind = $state<CategoryKind>('')
+  let layout = $state('')
   let isDefault = $state(false)
   let saving = $state(false)
   let error = $state<string | null>(null)
@@ -32,6 +35,8 @@
       path = category?.path ?? ''
       extensions = [...(category?.extensions ?? [])]
       pattern = category?.pattern ?? ''
+      kind = category?.kind ?? ''
+      layout = category?.layout ?? ''
       isDefault = category?.is_default ?? false
       error = null
       patternError = null
@@ -54,6 +59,30 @@
     return p ? `${root}${windows ? '\\' : '/'}${p.replace(/^[\\/]+/, '')}` : root
   })
 
+  /** What Jellyfin, Plex and Kodi expect to find. */
+  const LAYOUTS: Record<CategoryKind, string> = {
+    '': '',
+    series: '{title}/Season {season}',
+    movies: '{title} ({year})',
+  }
+  const SAMPLES = {
+    series: { name: 'Severance.S02E03.1080p.WEB.mkv', title: 'Severance', year: '2022', season: '02' },
+    movies: { name: 'Heat.1995.1080p.BluRay.mkv', title: 'Heat', year: '1995', season: '' },
+  }
+
+  function setKind(next: CategoryKind) {
+    // A layout written by hand stays.
+    if (!layout.trim() || Object.values(LAYOUTS).includes(layout)) layout = LAYOUTS[next]
+    kind = next
+  }
+
+  const example = $derived.by(() => {
+    if (!kind) return null
+    const sample = SAMPLES[kind]
+    const sub = layout.trim().replace(/\{(title|year|season|name)\}/g, (_, key: keyof typeof sample) => sample[key])
+    return { name: sample.name, path: sub ? `${resolved}${windows ? '\\' : '/'}${sub}` : resolved }
+  })
+
   function normalizeExtension(raw: string): string | null {
     const ext = raw.trim().toLowerCase().replace(/^\.+/, '')
     return /^[a-z0-9]{1,10}$/.test(ext) ? ext : null
@@ -71,6 +100,8 @@
         path: path.trim(),
         extensions,
         pattern: pattern.trim(),
+        kind,
+        layout: layout.trim(),
         is_default: isDefault,
       })
       open = false
@@ -114,37 +145,73 @@
         </p>
       {/snippet}
     </Field>
-    <fieldset class="space-y-4">
-      <legend class="font-medium">{t('settings.folders.automatic')}</legend>
-      <p class="-mt-2 text-small text-fg-muted">{t('settings.folders.automaticHint')}</p>
-      <Field label={t('settings.folders.rule')} hint={t('settings.folders.ruleHint')} error={patternError} optional>
-        {#snippet children({ id, describedBy, invalid })}
-          <TextInput
-            {id}
-            bind:value={pattern}
-            {invalid}
-            mono
-            spellcheck={false}
-            autocomplete="off"
-            maxlength={500}
-            placeholder={t('settings.folders.rulePlaceholder')}
-            aria-describedby={describedBy}
-            oninput={() => (patternError = null)}
-          />
-        {/snippet}
-      </Field>
-      <Field label={t('settings.folders.extensions')} hint={t('settings.folders.extensionsHint')} optional>
-        {#snippet children({ id, describedBy })}
-          <TagInput
-            {id}
-            {describedBy}
-            bind:values={extensions}
-            normalize={normalizeExtension}
-            placeholder={t('settings.folders.extensionsPlaceholder')}
-          />
-        {/snippet}
-      </Field>
-    </fieldset>
+    <div>
+      <p class="mb-1.5 font-medium">{t('settings.folders.automatic')}</p>
+      <Segmented
+        value={kind}
+        onchange={setKind}
+        label={t('settings.folders.automatic')}
+        options={[
+          { value: '', label: t('settings.folders.kinds.any') },
+          { value: 'series', label: t('settings.folders.kinds.series') },
+          { value: 'movies', label: t('settings.folders.kinds.movies') },
+        ]}
+      />
+      {#if example}
+        <p class="mt-2.5 text-small break-all text-fg-muted">
+          {example.name}<br />
+          <span class="text-fg">→ {example.path}</span>
+        </p>
+      {:else}
+        <p class="mt-2 text-small text-fg-muted">{t('settings.folders.automaticHint')}</p>
+      {/if}
+    </div>
+    <details open={!!category && (!!category.pattern || category.extensions.length > 0)}>
+      <summary class="cursor-pointer text-fg-muted hover:text-fg">{t('settings.folders.finer')}</summary>
+      <div class="space-y-4 pt-4">
+        <Field label={t('settings.folders.rule')} hint={t('settings.folders.ruleHint')} error={patternError} optional>
+          {#snippet children({ id, describedBy, invalid })}
+            <TextInput
+              {id}
+              bind:value={pattern}
+              {invalid}
+              mono
+              spellcheck={false}
+              autocomplete="off"
+              maxlength={500}
+              placeholder={t('settings.folders.rulePlaceholder')}
+              aria-describedby={describedBy}
+              oninput={() => (patternError = null)}
+            />
+          {/snippet}
+        </Field>
+        <Field label={t('settings.folders.extensions')} hint={t('settings.folders.extensionsHint')} optional>
+          {#snippet children({ id, describedBy })}
+            <TagInput
+              {id}
+              {describedBy}
+              bind:values={extensions}
+              normalize={normalizeExtension}
+              placeholder={t('settings.folders.extensionsPlaceholder')}
+            />
+          {/snippet}
+        </Field>
+        <Field label={t('settings.folders.layout')} hint={t('settings.folders.layoutHint')} optional>
+          {#snippet children({ id, describedBy })}
+            <TextInput
+              {id}
+              bind:value={layout}
+              mono
+              spellcheck={false}
+              autocomplete="off"
+              maxlength={200}
+              placeholder={LAYOUTS.series}
+              aria-describedby={describedBy}
+            />
+          {/snippet}
+        </Field>
+      </div>
+    </details>
     <Toggle
       bind:checked={isDefault}
       label={t('settings.folders.default')}

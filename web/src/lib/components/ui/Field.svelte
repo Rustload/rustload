@@ -9,18 +9,17 @@
     hint?: string
     error?: string | null
     optional?: boolean
-    class?: string
     /** Renders the control; spread `id` / `aria-describedby` onto it. */
     children: Snippet<[Control]>
   }
 
-  let { label, hint, error = null, optional = false, class: className = '', children }: Props = $props()
+  let { label, hint, error = null, optional = false, children }: Props = $props()
 
   const id = $props.id()
-  const describedBy = $derived([hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined)
+  const describedBy = $derived(error ? `${id}-error` : hint ? `${id}-hint` : undefined)
 </script>
 
-<div class="min-w-0 {className}">
+<div class="min-w-0">
   <label for={id} class="mb-1.5 block font-medium text-fg">
     {label}
     {#if optional}<span class="font-normal text-fg-faint">({t('common.optional')})</span>{/if}

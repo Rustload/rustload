@@ -1,6 +1,16 @@
 // Seed data for the dev-only mock backend (`pnpm dev:mock`).
 
-import type { Account, Category, Download, LogEntry, Package, Provider, Settings } from '$lib/api'
+import type {
+  Account,
+  Category,
+  Download,
+  LogEntry,
+  Package,
+  Plugin,
+  PluginSetting,
+  Provider,
+  Settings,
+} from '$lib/api'
 
 const now = () => Math.floor(Date.now() / 1000)
 const GiB = 1024 ** 3
@@ -51,6 +61,56 @@ export const providers: Provider[] = [
     auth: 'api_key',
   },
   {
+    id: 'debridlink',
+    name: 'Debrid-Link',
+    website: 'https://debrid-link.com',
+    api_key_url: 'https://debrid-link.com/webapp/apikey',
+    device_auth: false,
+    magnets: true,
+    kind: 'debrid',
+    auth: 'api_key',
+  },
+  {
+    id: 'megadebrid',
+    name: 'Mega-Debrid',
+    website: 'https://www.mega-debrid.eu',
+    api_key_url: 'https://www.mega-debrid.eu',
+    device_auth: false,
+    magnets: false,
+    kind: 'debrid',
+    auth: 'credentials',
+  },
+  {
+    id: 'deepbrid',
+    name: 'Deepbrid',
+    website: 'https://www.deepbrid.com',
+    api_key_url: 'https://www.deepbrid.com/devices',
+    device_auth: false,
+    magnets: false,
+    kind: 'debrid',
+    auth: 'api_key',
+  },
+  {
+    id: 'highway',
+    name: 'High-Way',
+    website: 'https://high-way.me',
+    api_key_url: 'https://high-way.me',
+    device_auth: false,
+    magnets: false,
+    kind: 'debrid',
+    auth: 'credentials',
+  },
+  {
+    id: 'putio',
+    name: 'put.io',
+    website: 'https://put.io',
+    api_key_url: 'https://app.put.io/oauth',
+    device_auth: false,
+    magnets: true,
+    kind: 'debrid',
+    auth: 'api_key',
+  },
+  {
     id: '1fichier',
     name: '1fichier',
     website: 'https://1fichier.com',
@@ -83,6 +143,8 @@ export const categories: Category[] = [
     is_default: true,
     position: 0,
     pattern: '',
+    kind: '',
+    layout: '',
     missing: false,
   },
   {
@@ -94,6 +156,8 @@ export const categories: Category[] = [
     is_default: false,
     position: 1,
     pattern: '',
+    kind: 'movies',
+    layout: '{title} ({year})',
     missing: false,
   },
   {
@@ -105,6 +169,8 @@ export const categories: Category[] = [
     is_default: false,
     position: 2,
     pattern: 'S\\d{2}E\\d{2}',
+    kind: 'series',
+    layout: '{title}/Season {season}',
     missing: false,
   },
   {
@@ -116,6 +182,8 @@ export const categories: Category[] = [
     is_default: false,
     position: 3,
     pattern: '',
+    kind: '',
+    layout: '',
     missing: false,
   },
 ]
@@ -152,9 +220,9 @@ export const accounts: Account[] = [
 ]
 
 export const settings: Settings = {
-  general: { language: '', theme: 'system' },
+  general: { language: '', theme: 'system', light_variant: 'rust', dark_variant: 'ember' },
   downloads: {
-    max_parallel: 3,
+    max_parallel: 4,
     connections: 8,
     min_split_size_mib: 4,
     speed_limit_enabled: false,
@@ -188,7 +256,11 @@ export const settings: Settings = {
   clicknload: { enabled: false, paused: false },
   notifications: { targets: [] },
   hooks: { package_finished: '', package_failed: '' },
-  integrations: { api_key: '9c1f2e7a4b8d6035f1a2c3e4d5b6a7f80e3d4c5b6a7f8e9d0c1b2a3f4e5d6c7b', metrics: false },
+  integrations: {
+    api_key: '9c1f2e7a4b8d6035f1a2c3e4d5b6a7f80e3d4c5b6a7f8e9d0c1b2a3f4e5d6c7b',
+    metrics: false,
+    arr: { enabled: false },
+  },
   media: {
     enabled: true,
     ytdlp_path: '',
@@ -281,13 +353,29 @@ export function seedQueue(): Package[] {
       'Blender.Open.Movies.2160p',
       (p) =>
         ['Spring.2019', 'Coffee.Run.2020', 'Sprite.Fright.2021', 'Charge.2022'].map((name, i) =>
-          makeFile(p, `${name}.2160p.mkv`, Math.round((2.1 + i * 0.13) * GiB), '1fichier.com'),
+          makeFile(p, `${name}.2160p.mkv`, Math.round((2.1 + i * 0.13) * GiB), '1fichier.com', {
+            downloaded: Math.round([2.1, 2.23, 1.18, 0.35][i] * GiB),
+            ...(i < 2 ? { status: 'completed' as const } : {}),
+          }),
         ),
       { category_id: 2, dest_dir: '/movies/Blender.Open.Movies.2160p' },
     ),
     makePackage('ubuntu-24.04.3-desktop-amd64', (p) => [
-      makeFile(p, 'ubuntu-24.04.3-desktop-amd64.iso', Math.round(5.9 * GiB), 'releases.ubuntu.com', { via: 'direct' }),
+      makeFile(p, 'ubuntu-24.04.3-desktop-amd64.iso', Math.round(5.9 * GiB), 'releases.ubuntu.com', {
+        via: 'direct',
+        downloaded: Math.round(1.35 * GiB),
+      }),
     ]),
+    makePackage(
+      'LibriVox audiobooks, autumn 2026',
+      (p) => [
+        makeFile(p, 'LibriVox.autumn.2026.zip', 1840 * MiB, 'archive.org', {
+          via: 'direct',
+          downloaded: 410 * MiB,
+        }),
+      ],
+      { category_id: 4 },
+    ),
     makePackage('Big Buck Bunny 4K', () => [], {
       source_kind: 'magnet',
       status: 'debrid',
@@ -301,6 +389,7 @@ export function seedQueue(): Package[] {
       ],
       { category_id: 4 },
     ),
+    makePackage('Tromjaro 2026.11', (p) => [makeFile(p, 'tromjaro-2026.11.iso', Math.round(3.4 * GiB), 'mega.nz')], {}),
     makePackage(
       'Broken link',
       (p) => [
@@ -368,3 +457,45 @@ export function logEntry(index = Math.floor(Math.random() * LOG_LINES.length)): 
 export function seedLogs(): LogEntry[] {
   return Array.from({ length: 120 }, (_, i) => ({ ...logEntry(i), ts_ms: Date.now() - (120 - i) * 9000 }))
 }
+
+const setting = (s: Partial<PluginSetting> & Pick<PluginSetting, 'key' | 'label' | 'type'>): PluginSetting => ({
+  placeholder: null,
+  help: null,
+  required: false,
+  options: [],
+  set: !!s.value,
+  ...s,
+})
+
+const mediaServer = (id: string, name: string, key: string, keyLabel: string): Plugin => ({
+  id,
+  name,
+  description: `Adds finished downloads to your ${name} library right away.`,
+  version: '1.0.0',
+  author: 'Rustload',
+  homepage: null,
+  builtin: true,
+  enabled: id === 'jellyfin',
+  hosts: [],
+  settings: [
+    setting({
+      key: 'url',
+      label: 'Server address',
+      type: 'url',
+      placeholder: 'http://192.168.1.10:8096',
+      required: true,
+      value: id === 'jellyfin' ? 'http://192.168.1.10:8096' : '',
+    }),
+    setting({ key, label: keyLabel, type: 'secret', required: true, set: id === 'jellyfin' }),
+    setting({ key: 'paths', label: 'Path mapping', type: 'text', placeholder: '/downloads = /media', value: '' }),
+  ],
+  capabilities: ['finished', 'test'],
+  error: null,
+  last_error: null,
+})
+
+export const plugins: Plugin[] = [
+  mediaServer('jellyfin', 'Jellyfin', 'key', 'API key'),
+  mediaServer('emby', 'Emby', 'key', 'API key'),
+  mediaServer('plex', 'Plex', 'token', 'Plex token'),
+]

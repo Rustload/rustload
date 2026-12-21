@@ -8,17 +8,16 @@
     expanded: boolean
     /** Id of the list it shows. */
     controls?: string
-    class?: string
   }
 
-  let { expanded = $bindable(), controls, class: className = '' }: Props = $props()
+  let { expanded = $bindable(), controls }: Props = $props()
 </script>
 
 <IconButton
   icon={ChevronRight}
   label={expanded ? t('common.hideFiles') : t('common.showFiles')}
   size="sm"
-  class="shrink-0 {className}"
+  class="shrink-0"
   iconClass="transition-transform duration-150 {expanded ? 'rotate-90' : ''}"
   aria-expanded={expanded}
   aria-controls={controls}

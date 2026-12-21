@@ -4,8 +4,6 @@
 
   type Props = Omit<HTMLInputAttributes, 'value'> & {
     value: string
-    /** Unit or hint rendered inside the field, on the right. */
-    suffix?: string
     invalid?: boolean
     mono?: boolean
     input?: HTMLInputElement
@@ -14,7 +12,6 @@
   let {
     value = $bindable(),
     input = $bindable(),
-    suffix,
     invalid = false,
     mono = false,
     type = 'text',
@@ -29,12 +26,7 @@
     bind:value
     {type}
     aria-invalid={invalid || undefined}
-    class="{inputClass} {suffix ? 'pr-14' : ''} {mono ? 'font-mono text-small' : ''} {invalid ? 'border-bad' : ''}"
+    class="{inputClass} {mono ? 'font-mono text-small' : ''} {invalid ? 'border-bad' : ''}"
     {...rest}
   />
-  {#if suffix}
-    <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-small text-fg-faint">
-      {suffix}
-    </span>
-  {/if}
 </div>

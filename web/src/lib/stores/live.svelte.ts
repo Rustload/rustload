@@ -3,9 +3,12 @@ import { hasMessage, t } from '$lib/i18n/index.svelte'
 import { formatBytes } from '$lib/utils/format'
 import { auth } from './auth.svelte'
 import { desktop } from './desktop.svelte'
+import { accounts, categories, plugins } from './catalog.svelte'
+import { say } from '$lib/i18n/server.svelte'
 import { history } from './history.svelte'
 import { logs } from './logs.svelte'
 import { queue } from './queue.svelte'
+import { settings } from './settings.svelte'
 import { system } from './system.svelte'
 import { toasts } from './toasts.svelte'
 
@@ -30,6 +33,7 @@ function noticeText(event: NoticeEvent): string {
   if (!hasMessage(key)) return event.message
   // Sizes come as raw byte counts.
   const params = { ...event.params }
+  if (params.error) params.error = say(params.error)
   if (params.free && /^\d+$/.test(params.free)) params.free = formatBytes(Number(params.free))
   return t(key, params)
 }
@@ -45,6 +49,12 @@ class Live {
   #attempt = 0
   #everConnected = false
   #retryTimer: ReturnType<typeof setTimeout> | undefined
+
+  constructor() {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && this.#running) this.#refresh()
+    })
+  }
 
   start(): void {
     if (this.#running) return
@@ -94,6 +104,7 @@ class Live {
     on<ProgressEvent>('progress', (data) => queue.applyProgress(data))
     on('queue', () => queue.invalidate())
     on('history', () => history.invalidate())
+    on('plugins', () => plugins.invalidate())
     on<LogEntry>('log', (entry) => logs.push(entry))
     on<NoticeEvent>('notice', (notice) => {
       const text = noticeText(notice)
@@ -119,8 +130,14 @@ class Live {
   #resync(): void {
     queue.invalidate()
     history.invalidate()
-    system.load().catch(() => {})
     if (logs.loaded) logs.load()
+    this.#refresh()
+  }
+
+  /** What changes without an event: from another device, or an account that stopped working. */
+  #refresh(): void {
+    for (const store of [system, accounts, categories]) store.load().catch(() => {})
+    settings.refresh().catch(() => {})
   }
 }
 

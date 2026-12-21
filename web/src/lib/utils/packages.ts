@@ -50,3 +50,23 @@ export function isMovingPackage(pkg: Package): boolean {
 export function isPausedPackage(pkg: Package): boolean {
   return pkg.paused || pkg.status === 'paused'
 }
+
+/** How a moving package fills its row: arriving here, at the debrid service, or being checked or extracted. */
+export type Flow = { kind: 'arriving' | 'remote' | 'working'; ratio: number | null }
+
+export function packageFlow(pkg: Package): Flow {
+  switch (pkg.status) {
+    case 'debrid':
+      return { kind: 'remote', ratio: pkg.debrid?.progress ?? null }
+    case 'verifying':
+      return { kind: 'working', ratio: pkg.verify_progress }
+    case 'extracting':
+      return { kind: 'working', ratio: pkg.extract_progress }
+    default:
+      return { kind: 'arriving', ratio: packageProgress(pkg).ratio }
+  }
+}
+
+export function hasFailure(pkg: Package): boolean {
+  return pkg.status === 'failed' || pkg.files.some((f) => f.status === 'failed')
+}

@@ -1,20 +1,11 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
 
-  type Props = {
-    title: string
-    /** A line under the title, usually how many items the page lists. */
-    count?: string | null
-    actions?: Snippet
-  }
-
-  let { title, count, actions }: Props = $props()
+  /** The title of a page, and what goes beside it. */
+  let { title, children }: { title: string; children: Snippet } = $props()
 </script>
 
-<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
-  <div>
-    <h1 class="heading text-2xl font-semibold">{title}</h1>
-    {#if count}<p class="mt-0.5 num text-fg-muted">{count}</p>{/if}
-  </div>
-  {@render actions?.()}
-</div>
+<header class="mb-7 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-3">
+  <h1 class="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em]">{title}</h1>
+  {@render children()}
+</header>

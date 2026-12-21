@@ -92,11 +92,3 @@ export function t(key: MessageKey, params?: Params): string {
         : leaf.other
   return params ? interpolate(template, params, locale) : template
 }
-
-/** Translates `key` and splits it around the `{slot}` placeholder, so markup can go in between. */
-export function tSplit(key: MessageKey, slot: string, params?: Params): [string, string] {
-  const marker = '\u0000'
-  const text = t(key, { ...params, [slot]: marker })
-  const at = text.indexOf(marker)
-  return at === -1 ? [text, ''] : [text.slice(0, at), text.slice(at + 1)]
-}

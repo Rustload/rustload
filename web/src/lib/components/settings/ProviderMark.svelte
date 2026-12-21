@@ -1,16 +1,14 @@
 <script lang="ts">
-  let { name, size = 'md' }: { name: string; size?: 'sm' | 'md' } = $props()
+  let { name }: { name: string } = $props()
 
-  // "AllDebrid" → "AD", "Real-Debrid" → "RD", "TorBox" → "TB".
-  const initials = $derived(
-    (name.match(/[A-Z0-9]/g) ?? [name[0] ?? '?']).slice(0, 2).join('').toUpperCase() || name.slice(0, 2).toUpperCase(),
-  )
+  // "AllDebrid" → "AD", "Real-Debrid" → "RD", "TorBox" → "TB", "put.io" → "PU".
+  const capitals = $derived(name.match(/[A-Z0-9]/g) ?? [])
+  const initials = $derived((capitals.length > 1 ? capitals.join('') : name).slice(0, 2).toUpperCase())
 </script>
 
 <span
   aria-hidden="true"
-  class="grid shrink-0 place-items-center rounded-control border border-line bg-sunken heading font-semibold text-fg-muted
-    {size === 'sm' ? 'size-7 text-micro' : 'size-9 text-xs'}"
+  class="grid size-9 shrink-0 place-items-center rounded-control border border-line bg-sunken text-xs font-semibold heading text-fg-muted"
 >
   {initials}
 </span>

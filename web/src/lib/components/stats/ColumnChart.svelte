@@ -7,7 +7,7 @@
     value: number
     /** Lines shown in the tooltip under the label. */
     details: string[]
-    /** Drawn in the signal colour: the column that is still moving (today, this hour). */
+    /** Drawn in colour: the column that is still moving (today, this hour). */
     live?: boolean
   }
 </script>
@@ -78,14 +78,14 @@
         stroke-width="1"
         shape-rendering="crispEdges"
       />
-      <text x={plotWidth + 8} y={lineY} dy="0.32em" class="fill-fg-faint num text-micro">{format(max * fraction)}</text>
+      <text x={plotWidth + 8} y={lineY} dy="0.32em" class="fill-fg-faint text-micro">{format(max * fraction)}</text>
     {/each}
 
     {#each columns as column, i (i)}
       {@const x = i * slot + (slot - barWidth) / 2}
       <path
         d={columnPath(x, column.value)}
-        fill={column.live ? 'var(--signal)' : active === i ? 'var(--fg)' : 'var(--fg-faint)'}
+        fill={column.live ? 'var(--flow)' : active === i ? 'var(--fg)' : 'var(--fg-faint)'}
         opacity={active === null || active === i ? 1 : 0.55}
       />
       {#if showLabel(i)}
@@ -94,7 +94,7 @@
           y={height - 4}
           text-anchor={i === 0 ? 'start' : i === columns.length - 1 ? 'end' : 'middle'}
           dx={i === 0 ? -(slot - barWidth) / 2 : i === columns.length - 1 ? (slot - barWidth) / 2 : 0}
-          class="fill-fg-faint num text-micro"
+          class="fill-fg-faint text-micro"
         >
           {column.label}
         </text>
@@ -122,9 +122,9 @@
       role="status"
     >
       <p class="font-medium">{tooltip.title ?? tooltip.label}</p>
-      <p class="num">{format(tooltip.value)}</p>
+      <p>{format(tooltip.value)}</p>
       {#each tooltip.details as line, i (i)}
-        <p class="num text-xs text-fg-muted">{line}</p>
+        <p class="text-xs text-fg-muted">{line}</p>
       {/each}
     </div>
   {/if}

@@ -10,28 +10,17 @@
     suffix?: string
     id?: string
     describedBy?: string
-    disabled?: boolean
     class?: string
   }
 
-  let {
-    value = $bindable(),
-    min,
-    max,
-    step = 1,
-    suffix,
-    id,
-    describedBy,
-    disabled = false,
-    class: className = '',
-  }: Props = $props()
+  let { value = $bindable(), min, max, step = 1, suffix, id, describedBy, class: className = '' }: Props = $props()
 
   // Edit a text buffer so intermediate states ("", "1.") don't fight the bound number.
   let text = $state('')
   $effect.pre(() => {
     const next = value
     untrack(() => {
-      if (text.trim() === '' || Number(text.replace(',', '.')) !== next) text = String(next)
+      if (parse() !== next) text = String(next)
     })
   })
 
@@ -41,9 +30,20 @@
     return n
   }
 
+  // On the way to 120, 1 may be under the minimum: only what is in range counts while typing.
   function oninput() {
-    const parsed = Number(text.replace(',', '.'))
-    if (text.trim() !== '' && Number.isFinite(parsed)) value = clamp(parsed)
+    const typed = parse()
+    if (typed !== null && clamp(typed) === typed) value = typed
+  }
+
+  function onblur() {
+    value = clamp(parse() ?? value)
+    text = String(value)
+  }
+
+  function parse(): number | null {
+    const typed = Number(text.replace(',', '.'))
+    return text.trim() !== '' && Number.isFinite(typed) ? typed : null
   }
 
   function onkeydown(event: KeyboardEvent) {
@@ -65,12 +65,11 @@
     aria-valuemin={min}
     aria-valuemax={max}
     aria-describedby={describedBy}
-    {disabled}
     bind:value={text}
     {oninput}
     {onkeydown}
-    onblur={() => (text = String(value))}
-    class="{inputClass} num text-lead {suffix ? 'pr-16' : ''}"
+    {onblur}
+    class="{inputClass} text-lead {suffix ? 'pr-16' : ''}"
   />
   {#if suffix}
     <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-small text-fg-faint">
