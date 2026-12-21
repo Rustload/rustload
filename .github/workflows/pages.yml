@@ -1,6 +1,6 @@
 name: Site
 
-# https://rustload.github.io/rustload/ (site/). The download page asks GitHub for the files of the
+# https://rustload.github.io/rustload/ (site/). The home page asks GitHub for the files of the
 # latest release itself, so a release does not need to publish it again. The documentation is built
 # from the Markdown files.
 on:

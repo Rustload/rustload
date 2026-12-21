@@ -33,7 +33,7 @@ function translate() {
     lang = other
     choice.set('lang', lang)
     translate()
-    show()
+    offer()
     files()
     shot()
   }
@@ -49,24 +49,53 @@ function detect() {
   return 'linux'
 }
 
+const install = document.getElementById('install')
+const sections = all('.steps section')
+
 function show() {
-  const page = all('section').find((s) => s.id === location.hash.slice(1)) ?? document.getElementById(detect())
-  for (const section of all('section')) section.classList.toggle('on', section === page)
-  for (const link of all('nav a')) {
+  const page = sections.find((s) => s.id === location.hash.slice(1)) ?? document.getElementById(detect())
+  for (const section of sections) section.classList.toggle('on', section === page)
+  for (const link of all('.systems a')) {
     if (link.hash === `#${page.id}`) link.setAttribute('aria-current', 'page')
     else link.removeAttribute('aria-current')
   }
-  document.title = page.querySelector('h1').textContent
   return page
 }
+
+/** Brings the steps on screen, unless they already are. */
+function reach() {
+  const { top } = install.getBoundingClientRect()
+  if (top < -40 || top > innerHeight / 2) install.scrollIntoView()
+}
 addEventListener('hashchange', () => {
-  show().querySelector('h1').focus({ preventScroll: true })
-  scrollTo(0, 0)
+  show().querySelector('h3').focus({ preventScroll: true })
+  reach()
 })
+
+/** The button at the top: the file for this computer. A phone is sent to the steps for a server. */
+const get = document.getElementById('get')
+function offer() {
+  const system = detect()
+  const name = { windows: 'Windows', macos: 'macOS', linux: 'Linux' }[system]
+  const label = get.firstElementChild
+  if (name) {
+    get.dataset.file = system === 'linux' ? 'appimage' : system
+    label.textContent = lang === 'fr' ? `Télécharger pour ${name}` : `Download for ${name}`
+  } else {
+    delete get.dataset.file
+    get.href = '#server'
+    label.textContent = lang === 'fr' ? 'L’installer sur un serveur' : 'Install it on a server'
+  }
+  for (const link of all('.also a')) link.hidden = link.hash === `#${system}`
+}
+// The download starts, and the page goes to what comes next.
+get.addEventListener('click', () => get.dataset.file && setTimeout(reach, 600))
 
 // ---- look (look.js) ----
 function shot() {
-  document.getElementById('shot').src = `${lang}-${root.dataset.variant}.webp`
+  const name = `${lang}-${root.dataset.variant}`
+  document.getElementById('shot-phone').srcset = `${name}-phone.webp`
+  document.getElementById('shot').src = `${name}.webp`
 }
 addEventListener('look', shot)
 
@@ -92,8 +121,10 @@ copy.onclick = async () => {
 
 translate()
 show()
+offer()
 shot()
 files()
+if (sections.some((s) => s.id === location.hash.slice(1))) reach()
 fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
   .then((response) => (response.ok ? response.json() : null))
   .then((latest) => {

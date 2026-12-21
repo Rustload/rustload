@@ -17,8 +17,8 @@ export const groups = [
       { slug: 'install', title: ['Install', 'Installer'], about: ['Docker, the desktop app or a single program.', 'Docker, l’app de bureau ou un simple programme.'], file: 'docs/install.md' },
       config(
         'environment',
-        ['First start and variables', 'Premier démarrage et variables'],
-        ['The setup code, file permissions and what is read at startup.', 'Le code d’installation, les permissions et ce qui est lu au démarrage.'],
+        ['First start', 'Premier démarrage'],
+        ['Environment variables, the setup code, file permissions and what is read at startup.', 'Les variables d’environnement, le code d’installation, les permissions et ce qui est lu au démarrage.'],
         'Environment variables',
       ),
     ],
@@ -43,7 +43,7 @@ export const groups = [
       config('folders', ['Folders and sorting', 'Dossiers et rangement'], ['Where each download goes, series and movies included.', 'Où va chaque téléchargement, séries et films compris.'], 'Folders and categories'),
       config(
         'downloads',
-        ['Speed, schedule, extraction', 'Vitesse, horaires, archives'],
+        ['Speed and archives', 'Vitesse et archives'],
         ['Limits, hours, disk space, checksums and archives.', 'Limites, heures, espace disque, vérification et extraction.'],
         'Downloads',
         'Checksum verification',
@@ -70,8 +70,8 @@ export const groups = [
       },
       config(
         'notifications',
-        ['Telegram, notifications, hooks', 'Telegram, notifications, scripts'],
-        ['Be told when it is done, or start a script.', 'Être prévenu à la fin, ou lancer un script.'],
+        ['Notifications', 'Notifications'],
+        ['Telegram, notifications and scripts, when a download ends.', 'Telegram, notifications et scripts, à la fin d’un téléchargement.'],
         'Telegram bot',
         'Notifications',
         'Hooks',
