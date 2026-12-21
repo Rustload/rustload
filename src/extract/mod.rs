@@ -5,9 +5,11 @@
 //! is extracted into a private temporary folder, sanitised (no symlinks, normal permissions), then
 //! moved next to the archive. RAR/7z/split archives use the 7-Zip CLI (`7zz`, `7z` or `7za`): the
 //! copy installed from the interface in `<config>/bin/` (Windows), else the one in `PATH`. Plain ZIP
-//! files fall back to a built-in extractor when 7-Zip is not installed.
+//! files fall back to a built-in extractor when 7-Zip is not installed. Both stop before they fill the
+//! disk (see [`space`]).
 
 mod sevenzip;
+mod space;
 mod volumes;
 mod zip;
 
@@ -21,6 +23,7 @@ use tokio_util::sync::CancellationToken;
 pub use volumes::{ArchiveKind, ArchiveSet, find_archives};
 
 use crate::{engine::naming, privileges};
+use space::SpaceGuard;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ExtractError {
@@ -35,6 +38,8 @@ pub enum ExtractError {
     Failed(String),
     #[error("7-Zip is required to extract {0} archives")]
     NoExtractor(&'static str),
+    #[error("not enough disk space: {0}")]
+    NoSpace(String),
     #[error("cancelled")]
     Cancelled,
     #[error("disk error: {0}")]
@@ -80,11 +85,25 @@ impl Extractor {
         self.seven_zip.read().expect("poisoned").clone()
     }
 
-    /// Extracts `set` next to its first volume, trying `passwords` in order (no password first).
+    /// Extracts `set` next to its first volume, trying `passwords` in order (no password first) and
+    /// keeping `min_free` bytes free.
     pub async fn extract(
         &self,
         set: &ArchiveSet,
         passwords: &[String],
+        min_free: u64,
+        progress: Progress,
+        cancel: &CancellationToken,
+    ) -> Result<Extracted, ExtractError> {
+        let dest = set.first.parent().map(Path::to_path_buf).unwrap_or_default();
+        self.extract_guarded(set, passwords, SpaceGuard::new(dest, min_free), progress, cancel).await
+    }
+
+    async fn extract_guarded(
+        &self,
+        set: &ArchiveSet,
+        passwords: &[String],
+        space: SpaceGuard,
         progress: Progress,
         cancel: &CancellationToken,
     ) -> Result<Extracted, ExtractError> {
@@ -103,9 +122,11 @@ impl Extractor {
         for password in candidates {
             reset_dir(&staging).await?;
             result = match &seven_zip {
-                Some(tool) => sevenzip::extract(tool, &set.first, &staging, password, progress.clone(), cancel).await,
+                Some(tool) => {
+                    sevenzip::extract(tool, &set.first, &staging, password, &space, progress.clone(), cancel).await
+                }
                 None if set.kind == ArchiveKind::Zip => {
-                    zip::extract(&set.first, &staging, password, progress.clone()).await
+                    zip::extract(&set.first, &staging, password, &space, progress.clone(), cancel).await
                 }
                 None => Err(ExtractError::NoExtractor(set.kind.label())),
             }
@@ -198,7 +219,7 @@ mod tests {
         let sets = find_archives(std::slice::from_ref(&archive));
         assert_eq!(sets.len(), 1);
         let extractor = Extractor::with_tool(None);
-        let result = extractor.extract(&sets[0], &[], Arc::new(|_| {}), &CancellationToken::new()).await.unwrap();
+        let result = extractor.extract(&sets[0], &[], 0, Arc::new(|_| {}), &CancellationToken::new()).await.unwrap();
         assert_eq!(result.entries, vec![dir.path().join("folder (1)")]);
         assert_eq!(std::fs::read_to_string(dir.path().join("folder (1)/hello.txt")).unwrap(), "hello");
         assert_staging_removed(dir.path());
@@ -230,12 +251,79 @@ mod tests {
 
         let extractor = Extractor::with_tool(Some(tool));
         let result = extractor
-            .extract(&sets[0], &["wrong".into(), "secret".into()], Arc::new(|_| {}), &CancellationToken::new())
+            .extract(&sets[0], &["wrong".into(), "secret".into()], 0, Arc::new(|_| {}), &CancellationToken::new())
             .await
             .unwrap();
         assert_eq!(result.password.as_deref(), Some("secret"));
         assert_eq!(std::fs::read(dir.path().join("movie.mkv")).unwrap(), payload);
         assert_staging_removed(dir.path());
+    }
+
+    /// An archive of zeros, a thousand times smaller than its content.
+    fn zip_of_zeros(dir: &Path, mebibytes: usize) -> ArchiveSet {
+        let archive = dir.join("zeros.zip");
+        let mut writer = ::zip::ZipWriter::new(std::fs::File::create(&archive).unwrap());
+        writer.start_file("small.txt", ::zip::write::SimpleFileOptions::default()).unwrap();
+        writer.write_all(b"small").unwrap();
+        writer.start_file("zeros.bin", ::zip::write::SimpleFileOptions::default()).unwrap();
+        let zeros = vec![0; 1 << 20];
+        (0..mebibytes).for_each(|_| writer.write_all(&zeros).unwrap());
+        writer.finish().unwrap();
+        find_archives(&[archive]).remove(0)
+    }
+
+    fn extractors() -> impl Iterator<Item = Extractor> {
+        // 7-Zip only when it is installed.
+        [None, sevenzip::find(&std::env::temp_dir())]
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, tool)| (index == 0 || tool.is_some()).then(|| Extractor::with_tool(tool)))
+    }
+
+    #[tokio::test]
+    async fn refuses_archives_that_do_not_fit() {
+        let dir = tempfile::tempdir().unwrap();
+        let set = zip_of_zeros(dir.path(), 3);
+        for extractor in extractors() {
+            let space = SpaceGuard::with(1 << 20, || Some(3 << 20));
+            let result = extractor
+                .extract_guarded(&set, &["password".into()], space, Arc::new(|_| {}), &CancellationToken::new())
+                .await;
+            assert!(
+                matches!(result, Err(ExtractError::NoSpace(ref m)) if m.starts_with("3.0 MiB needed, 3.0 MiB free"))
+            );
+            // Only the archive is left.
+            assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+        }
+    }
+
+    /// The free space shrinks once the archive was accepted.
+    #[tokio::test]
+    async fn stops_when_the_disk_fills_up() {
+        let dir = tempfile::tempdir().unwrap();
+        // Enough for 7-Zip to take longer than the first look at the free space.
+        let set = zip_of_zeros(dir.path(), 512);
+        for extractor in extractors() {
+            let looks = std::sync::atomic::AtomicU32::new(0);
+            let space = SpaceGuard::with(1 << 20, move || {
+                Some(if looks.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 { 1 << 40 } else { 0 })
+            });
+            let result = extractor.extract_guarded(&set, &[], space, Arc::new(|_| {}), &CancellationToken::new()).await;
+            assert!(matches!(result, Err(ExtractError::NoSpace(ref m)) if m.starts_with("stopped with")));
+            assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn stops_the_built_in_extractor_when_cancelled() {
+        let dir = tempfile::tempdir().unwrap();
+        let set = zip_of_zeros(dir.path(), 8);
+        let cancel = CancellationToken::new();
+        let stop = cancel.clone();
+        // Cancelled after the first file.
+        let result = Extractor::with_tool(None).extract(&set, &[], 0, Arc::new(move |_| stop.cancel()), &cancel).await;
+        assert!(matches!(result, Err(ExtractError::Cancelled)));
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
     }
 
     impl Extractor {

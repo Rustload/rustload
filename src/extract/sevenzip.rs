@@ -3,13 +3,21 @@
 use std::{
     path::{Path, PathBuf},
     process::Stdio,
+    time::Duration,
 };
 
-use tokio::{io::AsyncReadExt, process::Command};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncReadExt, BufReader},
+    process::Command,
+};
 use tokio_util::sync::CancellationToken;
 
-use super::{ExtractError, Progress};
+use super::{ExtractError, Progress, space::SpaceGuard};
 use crate::util::NoWindow;
+
+/// Listing reads the headers only: slower means something is wrong, and the extraction is watched.
+const LIST_TIMEOUT: Duration = Duration::from_secs(60);
+const MAX_LISTING: u64 = 64 * 1024 * 1024;
 
 const CANDIDATES: [&str; 3] = ["7zz", "7z", "7za"];
 
@@ -35,19 +43,55 @@ pub async fn extract(
     archive: &Path,
     dest: &Path,
     password: Option<&str>,
+    space: &SpaceGuard,
     progress: Progress,
     cancel: &CancellationToken,
 ) -> Result<(), ExtractError> {
-    run(tool, archive, dest, password, progress.clone(), cancel).await?;
+    run(tool, archive, dest, password, space, progress.clone(), cancel).await?;
 
     // `x.tar.gz` unpacks to `x.tar` with 7-Zip: unpack the inner tarball too.
     if is_compressed_tarball(archive)
         && let Some(inner) = single_tar(dest)?
     {
-        run(tool, &inner, dest, None, progress, cancel).await?;
+        run(tool, &inner, dest, None, space, progress, cancel).await?;
         tokio::fs::remove_file(&inner).await?;
     }
     Ok(())
+}
+
+fn command(tool: &Path, action: &str, password: Option<&str>) -> Command {
+    let mut command = Command::new(tool);
+    command
+        .no_window()
+        .arg(action)
+        .arg("-sccUTF-8")
+        // "-" is never a real password: 7-Zip fails fast with "Wrong password" instead of asking.
+        .arg(format!("-p{}", password.unwrap_or("-")))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .kill_on_drop(true);
+    command
+}
+
+/// Total size of the files of `archive` as its headers tell, `None` when they cannot be read (wrong
+/// password, not an archive: extracting it explains why).
+async fn announced_size(tool: &Path, archive: &Path, password: Option<&str>) -> Option<u64> {
+    let mut child =
+        command(tool, "l", password).args(["-slt", "-ba", "--"]).arg(archive).stderr(Stdio::null()).spawn().ok()?;
+    let mut lines = BufReader::new(child.stdout.take()?.take(MAX_LISTING)).split(b'\n');
+    let listing = async {
+        let mut total = 0u64;
+        while let Ok(Some(line)) = lines.next_segment().await {
+            total = total.saturating_add(entry_size(&line).unwrap_or(0));
+        }
+        child.wait().await.ok()?.success().then_some(total)
+    };
+    tokio::time::timeout(LIST_TIMEOUT, listing).await.ok().flatten()
+}
+
+/// `Size = 1234`, one of the properties listed for each entry.
+fn entry_size(line: &[u8]) -> Option<u64> {
+    std::str::from_utf8(line.strip_prefix(b"Size = ")?).ok()?.trim().parse().ok()
 }
 
 async fn run(
@@ -55,26 +99,23 @@ async fn run(
     archive: &Path,
     dest: &Path,
     password: Option<&str>,
+    space: &SpaceGuard,
     progress: Progress,
     cancel: &CancellationToken,
 ) -> Result<(), ExtractError> {
-    let mut child = Command::new(tool)
-        .no_window()
-        .arg("x")
-        .arg("-y")
-        .arg("-aoa")
-        .arg("-bso0")
-        .arg("-bsp1")
-        .arg("-sccUTF-8")
-        // "-" is never a real password: 7-Zip fails fast with "Wrong password" instead of asking.
-        .arg(format!("-p{}", password.unwrap_or("-")))
+    let size = tokio::select! {
+        _ = cancel.cancelled() => return Err(ExtractError::Cancelled),
+        size = announced_size(tool, archive, password) => size,
+    };
+    if let Some(size) = size {
+        space.admit(size)?;
+    }
+    let mut child = command(tool, "x", password)
+        .args(["-y", "-aoa", "-bso0", "-bsp1"])
         .arg(format!("-o{}", dest.display()))
         .arg("--")
         .arg(archive)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .kill_on_drop(true)
         .spawn()
         .map_err(|e| ExtractError::Failed(format!("cannot start {}: {e}", tool.display())))?;
 
@@ -107,10 +148,18 @@ async fn run(
         output
     };
 
-    // On cancellation the child is dropped, which kills it (`kill_on_drop`).
-    let (status, (), errors) = tokio::select! {
-        _ = cancel.cancelled() => return Err(ExtractError::Cancelled),
-        outcome = async { tokio::join!(child.wait(), progress_reader, error_reader) } => outcome,
+    let outcome = tokio::select! {
+        _ = cancel.cancelled() => Err(ExtractError::Cancelled),
+        error = space.watch() => Err(error),
+        outcome = async { tokio::join!(child.wait(), progress_reader, error_reader) } => Ok(outcome),
+    };
+    let (status, (), errors) = match outcome {
+        Ok(outcome) => outcome,
+        Err(error) => {
+            // Waited for: it would otherwise write into the folder being removed.
+            let _ = child.kill().await;
+            return Err(error);
+        }
     };
     let status = status?;
 
@@ -150,4 +199,18 @@ fn single_tar(dir: &Path) -> std::io::Result<Option<PathBuf>> {
         [only] if only.extension().is_some_and(|e| e.eq_ignore_ascii_case("tar")) => Some(only.clone()),
         _ => None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_entry_sizes() {
+        assert_eq!(entry_size(b"Size = 3000000"), Some(3_000_000));
+        assert_eq!(entry_size(b"Size = 12\r"), Some(12));
+        for other in ["Packed Size = 12", "Size = ", "Path = Size = 5", "Size = -1"] {
+            assert_eq!(entry_size(other.as_bytes()), None, "{other}");
+        }
+    }
 }
