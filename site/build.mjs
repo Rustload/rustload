@@ -1,4 +1,4 @@
-// Builds the site into dist/: the download page, public/ as it is, and docs/ from the Markdown files of the repository,
+// Builds the site into dist/: the home page, public/ as it is, and docs/ from the Markdown files of the repository,
 // in English (docs/) and in French (docs/fr/).
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
@@ -28,6 +28,10 @@ const anchor = (text) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s_-]/gu, '')
     .replace(/\s/g, '-')
+
+/** Code with one element per line, so that a long one wraps under its own indent. The line break stays in it, to be copied.
+ *  An address breaks after a “/” first. */
+const byLine = (code) => code.replace(/(?<!<)\/(?=\w)/g, '/<wbr>').replace(/^( *).*(\n|$)/gm, (line, indent) => line && `<span${indent && ` style="--in: ${indent.length}"`}>${line}</span>`)
 
 const inFrench = (file) => (file.endsWith('README.md') ? file.replace('.md', '.fr.md') : file.replace('docs/', 'docs/fr/'))
 
@@ -125,12 +129,22 @@ marked.use({
       return `<a href="${escape(resolve(href, current.file))}">${this.parser.parseInline(tokens)}</a>`
     },
     code({ text }) {
-      return `<div class="code"><button type="button" class="copy">${words[current.lang].copy}</button><pre>${escape(text)}</pre></div>\n`
+      const lines = text.split('\n')
+      if (/[│┌└─▶▼]/.test(text)) {
+        const wide = Math.max(...lines.map((line) => line.length))
+        return `<div class="code drawing" style="--wide: ${wide}"><pre>${escape(text)}</pre></div>\n`
+      }
+      return `<div class="code"><button type="button" class="copy">${words[current.lang].copy}</button><pre>${byLine(escape(text))}</pre></div>\n`
+    },
+    // A long name may break after a “_”, not anywhere.
+    codespan({ text }) {
+      return `<code>${escape(text).replace(/_(?=\w)/g, '_<wbr>')}</code>`
     },
     table(token) {
-      const cell = (tag) => (c) => `<${tag}>${this.parser.parseInline(c.tokens)}</${tag}>`
-      const row = (cells, tag) => `<tr>${cells.map(cell(tag)).join('')}</tr>`
-      return `<div class="table"><table><thead>${row(token.header, 'th')}</thead><tbody>${token.rows.map((r) => row(r, 'td')).join('')}</tbody></table></div>\n`
+      const inline = (cell) => this.parser.parseInline(cell.tokens)
+      const titles = token.header.map(inline)
+      const row = (cells) => `<tr>${cells.map((c, i) => `<td data-column="${escape(plain(titles[i]))}">${inline(c)}</td>`).join('')}</tr>`
+      return `<div class="table"><table><thead><tr>${titles.map((t) => `<th>${t}</th>`).join('')}</tr></thead><tbody>${token.rows.map(row).join('')}</tbody></table></div>\n`
     },
   },
 })
@@ -142,7 +156,7 @@ const notice = (lang) => (ahead ? `<p class="notice">${words[lang].ahead.replace
 
 const template = readFileSync(join(HERE, 'docs.html'), 'utf8')
 const download = readFileSync(join(HERE, 'index.html'), 'utf8')
-const logo = download.match(/<svg.*<\/svg>/s)[0]
+const logo = readFileSync(join(HERE, 'logo.svg'), 'utf8').trim()
 
 function write(path, page) {
   const lang = page.lang
@@ -179,11 +193,13 @@ mkdirSync(join(OUT, 'docs/fr'), { recursive: true })
 cpSync(join(ROOT, 'extension/fonts/mona-sans-latin-wdth-normal.woff2'), join(OUT, 'mona-sans.woff2'))
 cpSync(join(ROOT, 'extension/fonts/OFL.txt'), join(OUT, 'OFL.txt'))
 
-// The download page holds both languages in its attributes. English is also written in the page, with a
+// The home page holds both languages in its attributes. English is also written in the page, with a
 // link behind every button, for whoever has no script.
 writeFileSync(
   join(OUT, 'index.html'),
   download
+    .replace('{{logo}}', logo)
+    .replace(/(<pre[^>]*>)(.*?)(?=<\/pre>)/s, (_, tag, code) => tag + byLine(code))
     .replace('{{notice}}', ahead ? `<p class="notice" data-en="${escape(words.en.pictured)}" data-fr="${escape(words.fr.pictured)}"></p>` : '')
     .replace(/<a ([^>]*)data-file=/g, `<a $1href="${SOURCE}/releases/latest" data-file=`)
     .replace(/(<(\w+)(?:[^>"]|"[^"]*")*?\sdata-en="([^"]*)"(?:[^>"]|"[^"]*")*>)(?=<\/\2>)/g, '$1$3'),
@@ -220,7 +236,7 @@ for (const lang of LANGS) {
       body: marked.parser(page.tokens),
       toc:
         headings.length > 1
-          ? headings.map((h) => `<a href="#${anchor(h.text)}">${marked.parseInline(h.text)}</a>`).join('\n')
+          ? `<nav class="toc" aria-labelledby="on-page"><p id="on-page">${w.onPage}</p>${headings.map((h) => `<a href="#${anchor(h.text)}">${marked.parseInline(h.text)}</a>`).join('\n')}</nav>`
           : '',
       before: near(written[i - 1], 'before'),
       after: near(written[i + 1], 'after'),

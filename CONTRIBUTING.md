@@ -35,7 +35,7 @@ pnpm lint      # Prettier + svelte-check
 pnpm build
 ```
 
-The [site](https://rustload.github.io/rustload/) is in `site/`: the download page, and the
+The [site](https://rustload.github.io/rustload/) is in `site/`: the home page, and the
 documentation built from the Markdown files of `docs/`, with their French version in `docs/fr/`. Change
 both: `docs/fr/configuration.md` has the same sections in the same order. A new section must be put on a
 page in `site/pages.mjs`. `cd site && pnpm install && pnpm build` writes it to `site/dist`

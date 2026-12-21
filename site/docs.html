@@ -16,37 +16,41 @@
     <script src="{{up}}look.js"></script>
   </head>
   <body class="docs" data-copied="{{w_copied}}">
-    <header class="rail">
+    <header class="top">
       <a class="logo" href="{{up}}" aria-label="Rustload">{{logo}}</a>
-      <button type="button" class="menu" aria-expanded="false" aria-controls="menu">{{w_menu}}</button>
       <input type="search" id="search" placeholder="{{w_search}}" aria-label="{{w_searchLabel}}" autocomplete="off" />
-      <nav id="menu" aria-label="Documentation">
+      <nav aria-label="Rustload">
         <a href="{{up}}">{{w_download}}</a>
-{{menu}}
+        <a href="https://github.com/rustload/rustload">GitHub</a>
+        <a id="lang" href="{{otherPage}}" lang="{{otherLang}}">{{w_other}}</a>
       </nav>
-      <div class="foot">
-        <div class="looks" role="group" aria-label="{{w_look}}"></div>
-        <a class="lang" id="lang" href="{{otherPage}}" lang="{{otherLang}}">{{w_other}}</a>
-      </div>
+      <button type="button" class="open" aria-expanded="false" aria-controls="menu">{{w_menu}}</button>
     </header>
-    <main>
-      <div class="results" id="results" data-nothing="{{w_nothing}}" aria-live="polite" hidden></div>
-      <div class="page" id="page">
-        <article>
-          {{notice}}
-          <h1{{id}}>{{title}}</h1>
-          <p class="lead">{{about}}</p>
-          {{body}}
-        </article>
-        <aside class="toc" aria-label="{{w_onPage}}">{{toc}}</aside>
-        <div class="next">{{before}}{{after}}</div>
-        <footer>
-          <a href="{{edit}}">{{w_edit}}</a>
-          <a href="https://github.com/rustload/rustload">{{w_source}}</a>
-          <a href="https://github.com/rustload/rustload/issues">{{w_problem}}</a>
-        </footer>
+    <div class="columns">
+      <div class="menu" id="menu">
+        <nav aria-label="Documentation">
+{{menu}}
+        </nav>
+        <div class="looks" role="group" aria-label="{{w_look}}"></div>
       </div>
-    </main>
+      <main>
+        <div class="results" id="results" data-nothing="{{w_nothing}}" aria-live="polite" hidden></div>
+        <div class="page" id="page">
+          <article>
+            <h1{{id}}>{{title}}</h1>
+            <p class="lead">{{about}}</p>
+            {{notice}}
+            {{body}}
+          </article>
+          {{toc}}
+          <div class="next">{{before}}{{after}}</div>
+          <footer>
+            <a href="{{edit}}">{{w_edit}}</a>
+            <a href="https://github.com/rustload/rustload/issues">{{w_problem}}</a>
+          </footer>
+        </div>
+      </main>
+    </div>
     <script src="{{up}}docs.js"></script>
   </body>
 </html>
