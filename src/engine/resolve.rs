@@ -68,7 +68,7 @@ pub async fn resolve(engine: &Engine, download: &DownloadRow) -> Result<Resolved
 
     if let Some(hoster) = hoster {
         let url = url::Url::parse(&download.url).map_err(|e| TaskError::Fatal(e.to_string()))?;
-        let link = hoster.resolve(&engine.download_client(), &url).await.map_err(hoster_error)?;
+        let link = hoster.resolve(engine.download_client().public(), &url).await.map_err(hoster_error)?;
         return Ok(Resolved {
             url: link.url,
             filename: link.filename,

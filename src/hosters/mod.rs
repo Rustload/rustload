@@ -18,7 +18,7 @@ use async_trait::async_trait;
 use reqwest::header::HeaderMap;
 use url::Url;
 
-use crate::{checksum::FileHash, util::host_matches};
+use crate::{checksum::FileHash, fetch::BodyError, util::host_matches};
 
 /// Decrypts file content in place; `offset` is the position of `data` in the file.
 pub trait Decryptor: Send + Sync {
@@ -73,6 +73,12 @@ pub enum HosterError {
 impl From<reqwest::Error> for HosterError {
     fn from(error: reqwest::Error) -> Self {
         Self::Temporary(format!("network error: {}", error.without_url()))
+    }
+}
+
+impl From<BodyError> for HosterError {
+    fn from(error: BodyError) -> Self {
+        Self::Temporary(format!("network error: {error}"))
     }
 }
 

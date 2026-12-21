@@ -346,7 +346,7 @@ async fn read_playlist(engine: &Engine, link: &str) -> Option<Playlist> {
 async fn expand_folder(engine: &Engine, link: &str) -> Option<FolderListing> {
     let hoster = engine.hosters.find(link)?;
     let url = url::Url::parse(link).ok()?;
-    match tokio::time::timeout(EXPAND_TIMEOUT, hoster.expand(&engine.download_client(), &url)).await {
+    match tokio::time::timeout(EXPAND_TIMEOUT, hoster.expand(engine.download_client().public(), &url)).await {
         Ok(Ok(listing)) => listing.filter(|l| !l.entries.is_empty()),
         Ok(Err(error)) => {
             tracing::warn!("cannot list folder {link}: {error}");

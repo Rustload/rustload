@@ -25,6 +25,7 @@ use crate::{
         intake::{self, AddOptions},
     },
     events::{Notice, NoticeLevel},
+    fetch::read_json,
     models::{DownloadRow, PackageRow, PackageStatus, SourceKind, Stage},
     stats::Snapshot,
     util::human_bytes,
@@ -123,8 +124,7 @@ impl Bot {
     async fn call<T: DeserializeOwned>(&self, method: &str, params: &Value) -> Result<T, BotError> {
         let response = self.http.post(format!("{}/bot{}/{method}", self.api, self.token)).json(params).send().await?;
         let status = response.status();
-        let reply: Reply<T> = response
-            .json()
+        let reply: Reply<T> = read_json(response)
             .await
             .map_err(|_| BotError::Other(format!("unexpected answer from Telegram (HTTP {status})")))?;
         match reply {

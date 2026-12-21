@@ -28,6 +28,7 @@ use super::{
     live::{LiveRegistry, segment_map},
     transfer::{Connection, Transfer, TransferOptions},
 };
+use crate::{fetch::DownloadClient, settings::Settings};
 
 const SIZE: usize = 8 * 1024 * 1024;
 const MIN_SPLIT: u64 = 1024 * 1024;
@@ -106,7 +107,7 @@ fn fixture() -> (tempfile::TempDir, Vec<u8>) {
 }
 
 struct Harness {
-    client: reqwest::Client,
+    client: DownloadClient,
     headers: HeaderMap,
     limiter: RateLimiter,
     registry: LiveRegistry,
@@ -116,7 +117,7 @@ impl Harness {
     fn new() -> Self {
         let _ = rustls::crypto::ring::default_provider().install_default();
         Self {
-            client: reqwest::Client::builder().http1_only().build().unwrap(),
+            client: DownloadClient::new(&Settings::default()).unwrap(),
             headers: HeaderMap::new(),
             limiter: RateLimiter::new(None),
             registry: LiveRegistry::default(),

@@ -15,6 +15,7 @@ use super::{
     AccountStatus, AuthKind, DebridError, DebridService, DevicePoll, DeviceStart, HostMatcher, ProviderInfo,
     ProviderKind, RemoteFile, TransferState, TransferStatus, Unlocked, api_key, poll_until, temporary_status,
 };
+use crate::fetch::read_json;
 
 pub const ID: &str = "torbox";
 const API: &str = "https://api.torbox.app/v1/api";
@@ -65,7 +66,7 @@ impl TorBox {
 /// Unwraps `{ success, error, detail, data }`.
 async fn envelope<T: DeserializeOwned>(response: reqwest::Response) -> Result<T, DebridError> {
     let status = response.status();
-    let body: Value = response.json().await.unwrap_or(Value::Null);
+    let body: Value = read_json(response).await.unwrap_or(Value::Null);
     if body["success"] == true {
         return serde_json::from_value(body["data"].clone())
             .map_err(|e| DebridError::Other(format!("unexpected TorBox response: {e}")));
@@ -265,7 +266,7 @@ pub async fn device_poll(http: &reqwest::Client, state: &Value) -> Result<Device
         .send()
         .await?;
     let status = response.status().as_u16();
-    let body: Value = response.json().await.unwrap_or(Value::Null);
+    let body: Value = read_json(response).await.unwrap_or(Value::Null);
     match (body["success"].as_bool(), body["error"].as_str()) {
         (Some(true), _) => match body["data"]["access_token"].as_str() {
             Some(key) => Ok(DevicePoll::Activated(api_key::encode(key))),

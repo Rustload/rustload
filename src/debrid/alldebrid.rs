@@ -11,7 +11,7 @@ use super::{
     AccountStatus, AuthKind, DebridError, DebridService, DevicePoll, DeviceStart, HostMatcher, LinkInfo, ProviderInfo,
     ProviderKind, RemoteFile, TransferState, TransferStatus, Unlocked, api_key, http_failure, poll_until,
 };
-use crate::util::join_relative;
+use crate::{fetch::read_json, util::join_relative};
 
 pub const ID: &str = "alldebrid";
 const API: &str = "https://api.alldebrid.com";
@@ -54,10 +54,8 @@ async fn envelope<T: DeserializeOwned>(response: reqwest::Response) -> Result<T,
     if let Some(error) = http_failure("AllDebrid", response.status()) {
         return Err(error);
     }
-    let body: Value = response
-        .json()
-        .await
-        .map_err(|e| DebridError::Temporary(format!("invalid AllDebrid response: {}", e.without_url())))?;
+    let body: Value =
+        read_json(response).await.map_err(|e| DebridError::Temporary(format!("invalid AllDebrid response: {e}")))?;
     if body["status"] == "success" {
         return serde_json::from_value(body["data"].clone())
             .map_err(|e| DebridError::Other(format!("unexpected AllDebrid response: {e}")));

@@ -10,7 +10,10 @@ use regex::Regex;
 use url::Url;
 
 use super::{FolderEntry, FolderListing, Hoster, HosterError, HosterLink, host_is, segment_after, status_error};
-use crate::util::{decode_entities, join_relative};
+use crate::{
+    fetch::read_text,
+    util::{decode_entities, join_relative},
+};
 
 pub struct GoogleDrive;
 
@@ -41,7 +44,7 @@ impl Hoster for GoogleDrive {
             if !page.status().is_success() {
                 return Err(status_error(page.status()));
             }
-            for item in parse_folder(&page.text().await?) {
+            for item in parse_folder(&read_text(page).await?) {
                 let path = join_relative(&prefix, &item.name);
                 if item.folder {
                     if depth < MAX_DEPTH {

@@ -11,7 +11,7 @@ use super::{
     AccountStatus, AuthKind, DebridError, DebridService, HostMatcher, ProviderInfo, ProviderKind, RemoteFile,
     TransferState, TransferStatus, Unlocked, api_key, http_failure, mark_direct, poll_until, strip_direct,
 };
-use crate::util::join_relative;
+use crate::{fetch::read_json, util::join_relative};
 
 pub const ID: &str = "premiumize";
 const API: &str = "https://www.premiumize.me/api";
@@ -43,10 +43,8 @@ impl Premiumize {
         if let Some(error) = http_failure("Premiumize", response.status()) {
             return Err(error);
         }
-        let body: Value = response
-            .json()
-            .await
-            .map_err(|e| DebridError::Temporary(format!("invalid response: {}", e.without_url())))?;
+        let body: Value =
+            read_json(response).await.map_err(|e| DebridError::Temporary(format!("invalid response: {e}")))?;
         if body["status"] == "error" {
             return Err(map_error(&body));
         }

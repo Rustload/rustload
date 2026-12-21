@@ -7,6 +7,7 @@ mod page;
 use std::{collections::HashMap, time::Duration};
 
 use futures_util::{StreamExt, stream};
+use reqwest::header::HeaderMap;
 use serde::Serialize;
 use tokio::time::{Instant, timeout_at};
 
@@ -21,6 +22,7 @@ use super::{
 use crate::{
     db::{self, packages::KnownLink},
     debrid::{self, AccountHandle},
+    fetch::{FetchError, Reach},
     hosters::{FolderListing, HosterError},
     media::{self, MediaError, MediaInfo, sites::Site},
     util::url_host,
@@ -354,7 +356,7 @@ async fn check_http(engine: &Engine, link: &Link, scan_pages: bool, deadline: In
     if let Some(hoster) = engine.hosters.find(url)
         && let Ok(parsed) = url::Url::parse(url)
     {
-        match timeout_at(deadline, hoster.expand(&engine.download_client(), &parsed)).await {
+        match timeout_at(deadline, hoster.expand(engine.download_client().public(), &parsed)).await {
             Ok(Ok(Some(listing))) if listing.entries.is_empty() => {
                 return info.fail(LinkStatus::Offline, "the folder is empty");
             }
@@ -465,10 +467,10 @@ async fn check_media(engine: &Engine, link: &Link, site: Site, deadline: Instant
 /// Downloadable links of the page at `url`: magnets, file names with a known extension, and
 /// links of hosts a plugin or a debrid account handles. `None` if the page cannot be read.
 async fn scan_page(engine: &Engine, url: &str) -> Option<Vec<String>> {
-    let mut response = match engine.download_client().get(url).send().await.and_then(|r| r.error_for_status()) {
+    let mut response = match fetch_page(engine, url).await {
         Ok(response) => response,
         Err(error) => {
-            tracing::debug!("cannot scan page: {}", error.without_url());
+            tracing::debug!("cannot scan page: {error}");
             return None;
         }
     };
@@ -498,6 +500,11 @@ async fn scan_page(engine: &Engine, url: &str) -> Option<Vec<String>> {
         }
     }
     Some(found)
+}
+
+async fn fetch_page(engine: &Engine, url: &str) -> Result<reqwest::Response, FetchError> {
+    let (response, _) = engine.download_client().get(url, HeaderMap::new(), Reach::Any, None).await?;
+    Ok(response.error_for_status()?)
 }
 
 /// Packages already holding the links: exact URL of a file (fragments included: MEGA keys live

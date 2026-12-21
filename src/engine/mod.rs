@@ -44,6 +44,7 @@ use crate::{
     debrid::DebridManager,
     events::EventBus,
     extract::Extractor,
+    fetch::DownloadClient,
     hosters::Hosters,
     integrations::notify::Notifier,
     models::{DownloadRow, DownloadStatus, PackageRow, PackageStatus, Stage},
@@ -94,7 +95,7 @@ pub struct Engine {
     /// Client for provider APIs and notifications.
     pub api_http: reqwest::Client,
     /// Client for file transfers, rebuilt when timeouts or user agent change.
-    download_http: RwLock<reqwest::Client>,
+    download_http: RwLock<DownloadClient>,
     paused: AtomicBool,
     wake: Notify,
     shutdown: CancellationToken,
@@ -132,7 +133,7 @@ impl Engine {
 
         Ok(Arc::new(Self {
             limiter: RateLimiter::new(current.speed_limit_at(chrono::Local::now().naive_local()).0),
-            download_http: RwLock::new(build_download_client(&current)?),
+            download_http: RwLock::new(DownloadClient::new(&current)?),
             extractor: Extractor::detect(config.config_dir.join("bin")),
             hosters: Hosters::default(),
             media: crate::media::MediaTools::new(config.config_dir.clone(), USER_AGENT)?,
@@ -205,13 +206,13 @@ impl Engine {
         &self.shutdown
     }
 
-    pub fn download_client(&self) -> reqwest::Client {
+    pub fn download_client(&self) -> DownloadClient {
         self.download_http.read().expect("poisoned").clone()
     }
 
     fn apply_settings(&self, settings: &Settings) {
         self.refresh_speed_limit(settings);
-        match build_download_client(settings) {
+        match DownloadClient::new(settings) {
             Ok(client) => *self.download_http.write().expect("poisoned") = client,
             Err(error) => tracing::error!("cannot rebuild HTTP client: {error}"),
         }
@@ -620,17 +621,4 @@ impl Engine {
         self.wake();
         Ok(())
     }
-}
-
-fn build_download_client(settings: &Settings) -> reqwest::Result<reqwest::Client> {
-    let timeout = Duration::from_secs(settings.downloads.timeout_secs);
-    reqwest::Client::builder()
-        .user_agent(settings.downloads.user_agent.clone())
-        // HTTP/2 would multiplex every "connection" over one TCP stream and defeat segmentation.
-        .http1_only()
-        .connect_timeout(timeout)
-        .pool_max_idle_per_host(32)
-        .tcp_nodelay(true)
-        .tcp_keepalive(Duration::from_secs(30))
-        .build()
 }

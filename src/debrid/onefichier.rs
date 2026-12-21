@@ -15,7 +15,7 @@ use super::{
     AccountStatus, AuthKind, DebridError, DebridService, HostMatcher, ProviderInfo, ProviderKind, Unlocked, api_key,
     lenient_i64, temporary_status,
 };
-use crate::util::now;
+use crate::{fetch::read_json, util::now};
 
 pub const ID: &str = "1fichier";
 const API: &str = "https://api.1fichier.com/v1";
@@ -71,7 +71,7 @@ impl OneFichier {
         }
         let response = self.http.post(format!("{API}{path}")).bearer_auth(&self.api_key).json(&body).send().await?;
         let status = response.status();
-        let body: Value = response.json().await.unwrap_or(Value::Null);
+        let body: Value = read_json(response).await.unwrap_or(Value::Null);
         if status.is_success() && body.is_object() && body["status"] != "KO" {
             return Ok(body);
         }

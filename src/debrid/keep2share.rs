@@ -16,6 +16,7 @@ use super::{
 };
 use crate::{
     checksum::{FileHash, HashAlgo},
+    fetch::read_json,
     util::now,
 };
 
@@ -90,7 +91,7 @@ impl Keep2Share {
         let response = self.http.post(format!("{}/{method}", self.project.api)).json(&body).send().await?;
         let status = response.status().as_u16();
         let name = self.project.info.name;
-        match response.json::<Value>().await {
+        match read_json::<Value>(response).await {
             Ok(body) => parse_response(body),
             Err(_) => Err(CallError::Failed(
                 http_failure(name, status)

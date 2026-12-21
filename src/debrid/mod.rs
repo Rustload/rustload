@@ -26,6 +26,7 @@ use serde_json::{Map, Value};
 
 use crate::{
     checksum::FileHash,
+    fetch::BodyError,
     util::{mask_secret, parent_domains},
 };
 pub use manager::{AccountHandle, DebridManager};
@@ -234,6 +235,12 @@ impl From<reqwest::Error> for DebridError {
     fn from(error: reqwest::Error) -> Self {
         // The URL may contain credentials (some APIs take the key as a query parameter).
         Self::Temporary(format!("network error: {}", error.without_url()))
+    }
+}
+
+impl From<BodyError> for DebridError {
+    fn from(error: BodyError) -> Self {
+        Self::Temporary(format!("network error: {error}"))
     }
 }
 
