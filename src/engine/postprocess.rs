@@ -56,6 +56,7 @@ async fn extract_package(engine: &Engine, package_id: i64, extraction: &Extracti
         }
     }
 
+    let min_free = settings.storage.min_free_mib.saturating_mul(1024 * 1024);
     let count = sets.len();
     for (index, set) in sets.iter().enumerate() {
         let name = set.first.file_name().unwrap_or_default().to_string_lossy().into_owned();
@@ -65,7 +66,7 @@ async fn extract_package(engine: &Engine, package_id: i64, extraction: &Extracti
             let overall = (index as f64 + fraction) / count as f64;
             shared.store((overall * 1000.0) as u32, Ordering::Relaxed);
         });
-        let extracted = match engine.extractor.extract(set, &passwords, report, &extraction.cancel).await {
+        let extracted = match engine.extractor.extract(set, &passwords, min_free, report, &extraction.cancel).await {
             Ok(extracted) => extracted,
             // A `.zip` that is really something else: keep it as a regular file.
             Err(ExtractError::NotArchive) => {

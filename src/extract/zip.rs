@@ -2,25 +2,56 @@
 
 use std::{
     fs::File,
-    io::{self, BufReader},
+    io::{self, BufReader, Read, Write},
     path::{Path, PathBuf},
 };
 
+use tokio_util::sync::CancellationToken;
 use zip::{ZipArchive, result::ZipError};
 
-use super::{ExtractError, Progress};
+use super::{ExtractError, Progress, space::SpaceGuard};
 use crate::util::log_name;
+
+/// Bytes written between two looks at the free space.
+const CHECK_EVERY: u64 = 64 * 1024 * 1024;
+/// Counted for each entry on top of its content: many empty files fill a disk too.
+const ENTRY_COST: u64 = 4096;
 
 pub async fn extract(
     archive: &Path,
     dest: &Path,
     password: Option<&str>,
+    space: &SpaceGuard,
     progress: Progress,
+    cancel: &CancellationToken,
 ) -> Result<(), ExtractError> {
     let (archive, dest, password) = (archive.to_path_buf(), dest.to_path_buf(), password.map(str::to_owned));
-    tokio::task::spawn_blocking(move || extract_blocking(&archive, &dest, password.as_deref(), &progress))
+    let limits = Limits { space: space.clone(), cancel: cancel.clone(), unchecked: 0 };
+    tokio::task::spawn_blocking(move || extract_blocking(&archive, &dest, password.as_deref(), &progress, limits))
         .await
         .map_err(|e| ExtractError::Failed(e.to_string()))?
+}
+
+/// What stops an extraction before its end.
+struct Limits {
+    space: SpaceGuard,
+    cancel: CancellationToken,
+    /// Bytes written since the last look at the free space.
+    unchecked: u64,
+}
+
+impl Limits {
+    fn written(&mut self, bytes: u64) -> Result<(), ExtractError> {
+        if self.cancel.is_cancelled() {
+            return Err(ExtractError::Cancelled);
+        }
+        self.unchecked += bytes;
+        if self.unchecked >= CHECK_EVERY {
+            self.unchecked = 0;
+            self.space.check()?;
+        }
+        Ok(())
+    }
 }
 
 fn extract_blocking(
@@ -28,10 +59,16 @@ fn extract_blocking(
     dest: &Path,
     password: Option<&str>,
     progress: &Progress,
+    mut limits: Limits,
 ) -> Result<(), ExtractError> {
     let mut zip = ZipArchive::new(BufReader::new(File::open(archive)?)).map_err(zip_error)?;
+    if let Some(size) = zip.decompressed_size() {
+        limits.space.admit(u64::try_from(size).unwrap_or(u64::MAX))?;
+    }
     let total = zip.len().max(1);
+    let mut buffer = vec![0; 256 * 1024];
     for index in 0..zip.len() {
+        limits.written(ENTRY_COST)?;
         let mut entry = match password {
             Some(password) => zip.by_index_decrypt(index, password.as_bytes()),
             None => zip.by_index(index),
@@ -52,12 +89,23 @@ fn extract_blocking(
                 std::fs::create_dir_all(parent)?;
             }
             let mut out = File::create(&target)?;
-            io::copy(&mut entry, &mut out).map_err(|e| match e.kind() {
-                io::ErrorKind::InvalidData | io::ErrorKind::InvalidInput if password.is_some() => {
-                    ExtractError::WrongPassword
-                }
-                _ => ExtractError::Io(e),
-            })?;
+            loop {
+                let read = match entry.read(&mut buffer) {
+                    Ok(0) => break,
+                    Ok(read) => read,
+                    Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                    Err(e) => {
+                        let garbled = matches!(e.kind(), io::ErrorKind::InvalidData | io::ErrorKind::InvalidInput);
+                        return Err(if garbled && password.is_some() {
+                            ExtractError::WrongPassword
+                        } else {
+                            ExtractError::Io(e)
+                        });
+                    }
+                };
+                out.write_all(&buffer[..read])?;
+                limits.written(read as u64)?;
+            }
         }
         progress((index + 1) as f64 / total as f64);
     }
