@@ -31,6 +31,8 @@ pub struct Prefs {
     /// The interface window as it was last closed, in logical pixels: the same size at any
     /// display scale.
     pub window: Option<WindowSize>,
+    /// The update that could not be installed: it is not tried again by itself.
+    pub failed_update: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]

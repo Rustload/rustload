@@ -6,38 +6,38 @@
     <title>Rustload</title>
     <style>
       :root {
-        --bg: #e8ecef;
-        --panel: #f5f7f8;
+        --bg: #ffffff;
+        --panel: #f6f7f7;
         --raised: #ffffff;
-        --line: #cdd5dc;
-        --line-strong: #b3bec7;
-        --fg: #18212a;
-        --fg-muted: #56636f;
-        --signal: #c24e1b;
-        --signal-ink: #a6420f;
+        --line: #e2e4e4;
+        --line-strong: #c1c5c5;
+        --fg: #191512;
+        --fg-muted: #5f5a57;
+        --signal: #bf4417;
+        --signal-ink: #a83a12;
         --signal-fg: #ffffff;
-        --signal-wash: color-mix(in oklab, #c24e1b 13%, transparent);
-        --bad: #c22f55;
-        --bad-wash: color-mix(in oklab, #c22f55 12%, transparent);
-        --focus: #2f6db5;
+        --signal-wash: color-mix(in oklab, #bf4417 13%, transparent);
+        --bad: #a8123c;
+        --bad-wash: color-mix(in oklab, #a8123c 12%, transparent);
+        --focus: #191512;
         color-scheme: light;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #1c242c;
-          --panel: #222c35;
-          --raised: #2a3540;
-          --line: #34414d;
-          --line-strong: #465563;
-          --fg: #e4e9ed;
-          --fg-muted: #93a1ad;
-          --signal: #f27318;
-          --signal-ink: #ff9150;
-          --signal-fg: #1f0f04;
-          --signal-wash: color-mix(in oklab, #f27318 12%, transparent);
-          --bad: #f2738a;
-          --bad-wash: color-mix(in oklab, #f2738a 12%, transparent);
-          --focus: #79aee9;
+          --bg: #17110f;
+          --panel: #1e1613;
+          --raised: #2a1f1a;
+          --line: #34271f;
+          --line-strong: #5a473d;
+          --fg: #f5eeea;
+          --fg-muted: #b3a49b;
+          --signal: #ab3f16;
+          --signal-ink: #ff9463;
+          --signal-fg: #ffffff;
+          --signal-wash: color-mix(in oklab, #ab3f16 12%, transparent);
+          --bad: #ff8fa6;
+          --bad-wash: color-mix(in oklab, #ff8fa6 12%, transparent);
+          --focus: #f5eeea;
           color-scheme: dark;
         }
       }
@@ -52,21 +52,24 @@
         font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
         display: flex;
         flex-direction: column;
-        padding: 32px 36px 28px;
+        padding: 0 36px 28px;
         user-select: none;
       }
       header {
         display: flex;
         align-items: center;
         gap: 10px;
-        margin-bottom: 22px;
+        margin: 0 -36px 26px;
+        padding: 20px 36px;
+        background: var(--signal);
+        color: #fff;
       }
       header svg {
         width: 26px;
         height: 26px;
       }
       header svg path {
-        fill: var(--signal);
+        fill: #fff;
       }
       header span {
         font-size: 20px;
@@ -181,7 +184,7 @@
         cursor: pointer;
       }
       button:hover {
-        background: var(--signal-ink);
+        filter: brightness(1.08);
       }
       button:disabled {
         opacity: 0.6;
@@ -240,7 +243,7 @@
             'The app drives the Rustload of your NAS or Docker server: notifications, magnet links and pause from the {place}.',
           address: 'Server address',
           key: 'API key',
-          keyHint: '(the server’s Settings › Integrations)',
+          keyHint: '(the server’s Settings › Connections)',
           continue: 'Continue',
           checking: 'Connecting…',
           missing: 'Enter the server’s address and its API key.',
@@ -257,7 +260,7 @@
             'L’app pilote le Rustload de votre NAS ou de votre serveur Docker : notifications, liens magnet et pause depuis la {place}.',
           address: 'Adresse du serveur',
           key: 'Clé d’API',
-          keyHint: '(Paramètres › Intégrations du serveur)',
+          keyHint: '(Paramètres › Connexions du serveur)',
           continue: 'Continuer',
           checking: 'Connexion…',
           missing: 'Indiquez l’adresse du serveur et sa clé d’API.',
