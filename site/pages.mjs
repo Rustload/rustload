@@ -1,8 +1,8 @@
 // The menu of the documentation. A page is a whole file, or some sections of one (`sections`: its
 // "##" headings). The build fails when a section of a split file belongs to no page.
 //
-// Titles and descriptions are [English, French]. The French text of `docs/x.md` is `docs/fr/x.md`, with
-// the same sections in the same order; a page marked `english` has none.
+// Titles and descriptions are [English, French]. The French text of `docs/x.md` is `docs/fr/x.md`, and
+// the one of `x.md` elsewhere is `x.fr.md`, with the same sections in the same order.
 const config = (slug, title, about, ...sections) => ({ slug, title, about, file: 'docs/configuration.md', sections })
 
 /** Sections of a split file that only sum up another page: links to them go there. */
@@ -102,9 +102,9 @@ export const groups = [
   {
     title: ['Develop', 'Développer'],
     pages: [
-      { slug: 'api', title: ['HTTP API', 'API HTTP'], about: ['Everything the interface does, from a script.', 'Tout ce que fait l’interface, depuis un script.'], file: 'docs/API.md', english: true },
-      { slug: 'architecture', title: ['Architecture', 'Architecture'], about: ['How Rustload is made.', 'Comment Rustload est construit.'], file: 'docs/architecture.md', english: true },
-      { slug: 'contributing', title: ['Contributing', 'Contribuer'], about: ['Set up the project and send a change.', 'Installer le projet et proposer un changement.'], file: 'CONTRIBUTING.md', english: true },
+      { slug: 'api', title: ['HTTP API', 'API HTTP'], about: ['Everything the interface does, from a script.', 'Tout ce que fait l’interface, depuis un script.'], file: 'docs/API.md' },
+      { slug: 'architecture', title: ['Architecture', 'Architecture'], about: ['How Rustload is made.', 'Comment Rustload est construit.'], file: 'docs/architecture.md' },
+      { slug: 'contributing', title: ['Contributing', 'Contribuer'], about: ['Set up the project and send a change.', 'Installer le projet et proposer un changement.'], file: 'CONTRIBUTING.md' },
     ],
   },
 ]

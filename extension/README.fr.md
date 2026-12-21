@@ -91,6 +91,58 @@ Rien ne marche sans elle, et l’accès à aucun autre site n’est demandé.
 La clé d’API reste sur cet appareil et n’est envoyée qu’à votre serveur. Elle n’est jamais écrite dans
 un journal.
 
+## Créer un zip
+
+Le zip doit contenir `manifest.json` à sa racine. Avec l’outil de Mozilla (convient au Chrome Web Store comme à
+addons.mozilla.org) :
+
+```sh
+npx web-ext build --source-dir extension --artifacts-dir dist --ignore-files 'README*'
+# → dist/rustload-1.1.0.zip
+```
+
+ou à la main sous Linux et macOS :
+
+```sh
+cd extension && zip -r -X ../rustload-extension.zip . -x 'README*'
+```
+
+(Évitez `Compress-Archive` de Windows PowerShell 5 : il écrit des `\` dans les chemins, ce que Firefox refuse.)
+`npx web-ext lint --self-hosted --source-dir extension` vérifie l’extension selon les règles de Firefox ; le seul
+avertissement attendu dit que Firefox ignore `background.service_worker` (il utilise `background.scripts`, déclaré
+à côté).
+
+## Développement
+
+```
+manifest.json          manifeste MV3 (service worker de Chromium et scripts de fond de Firefox)
+background.js          menus du clic droit, pastille, fenêtre de choix des liens
+popup/                 fenêtre de la barre d’outils
+options/               page de réglages
+picker/                fenêtre « Envoyer les liens de cette page… »
+handler/               page qui reçoit les liens magnet: dans Firefox
+lib/                   modules partagés : client de l’API, réglages, traductions, formats, liens, pastille…
+styles/base.css        couleurs et éléments de Rustload (voir web/DESIGN.md)
+fonts/                 police variable Mona Sans (SIL Open Font License, fonts/OFL.txt)
+icons/                 icônes, tirées des fichiers de docs/brand
+_locales/{en,fr}/      textes
+```
+
+- **Apparence** : l’extension suit `web/DESIGN.md` : mêmes couleurs que `web/src/app.css` (Rouille et Braise),
+  Mona Sans avec des chiffres étroits (`.num`, `.readout`), la couleur seulement pour ce qui avance et pour
+  l’action principale, des lignes plutôt que des cartes. Les icônes sont des SVG de [Lucide](https://lucide.dev)
+  (licence ISC, voir l’en-tête de `lib/icons.js`).
+- **API** : `lib/api.js` parle l’API décrite dans [API.md](../docs/fr/API.md). Le direct lit `GET /api/events`
+  avec `fetch` et un lecteur de flux, car `EventSource` ne peut pas envoyer l’en-tête `X-Api-Key`.
+- **Traductions** : `_locales/<langue>/messages.json`. Les messages ont des emplacements nommés (`$COUNT$`) ;
+  `lib/i18n.js` les remplit dans l’**ordre alphabétique de leurs noms**, le `content` de chacun doit donc être
+  `$1`, `$2`… dans cet ordre. Les pluriels sont des clés séparées finissant par `_one` et `_other`. Utilisez des
+  apostrophes typographiques (’) et, en français, des « guillemets » avec des espaces insécables.
+- **Débogage** : dans la console du service worker, `rustload.handleMenuClick({ menuItemId: 'send-link', linkUrl:
+  'https://…' })` lance une action du menu sans clic droit.
+- Après une modification, rechargez l’extension depuis `chrome://extensions` (ou *Actualiser* dans
+  `about:debugging`).
+
 ## Limites connues
 
 - Firefox n’accorde l’accès au serveur que sur un clic : si vous l’avez retiré dans les réglages du

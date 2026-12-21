@@ -6,7 +6,7 @@ name: Site
 on:
   push:
     branches: [main]
-    paths: ["site/**", "docs/**", "extension/README*.md", "extension/fonts/**", "CONTRIBUTING.md", "CHANGELOG.md", "Cargo.toml", ".github/workflows/pages.yml"]
+    paths: ["site/**", "docs/**", "extension/README*.md", "extension/fonts/**", "CONTRIBUTING*.md", "CHANGELOG.md", "Cargo.toml", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:

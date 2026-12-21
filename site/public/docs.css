@@ -246,6 +246,10 @@ td {
 th {
   font-weight: 650;
 }
+/* A column is at least as wide as its longest piece of code. */
+td code {
+  overflow-wrap: break-word !important;
+}
 
 .toc {
   position: sticky;

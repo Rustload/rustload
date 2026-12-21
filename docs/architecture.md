@@ -145,6 +145,7 @@ plugin, duplicates are looked up by URL (indexed) and magnet info-hash, and dire
 with HTML can be scanned for downloadable links (`grabber/page.rs`, a tolerant attribute and text
 scanner). The interface then adds what the user keeps through `POST /api/packages/batch`, i.e. the
 regular intake, which expands folder links as usual.
+
 ### Media downloads (`engine/media.rs`, `media/`)
 
 Links recognised by `media::sites` (or already handled by yt-dlp) skip resolution: yt-dlp runs as a

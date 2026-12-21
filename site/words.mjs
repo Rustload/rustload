@@ -37,6 +37,5 @@ export const words = {
     ahead: 'Ces pages décrivent la prochaine version. Une partie n’est pas encore dans la {version}, celle que l’on télécharge aujourd’hui.',
     pictured: 'Sur l’image : la prochaine version, bientôt disponible.',
     homeAbout: 'Rustload s’utilise sans rien lire de tout cela. C’est là pour le jour où vous voudrez aller plus loin.',
-    inEnglish: '(en anglais)',
   },
 }
