@@ -5,7 +5,7 @@ name: Site
 # from the Markdown files.
 on:
   push:
-    branches: [main, v2-interface]
+    branches: [main]
     paths: ["site/**", "docs/**", "extension/README*.md", "extension/fonts/**", "CONTRIBUTING.md", "CHANGELOG.md", "Cargo.toml", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
