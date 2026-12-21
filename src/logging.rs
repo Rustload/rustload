@@ -44,7 +44,7 @@ pub struct LogBuffer {
 }
 
 impl LogBuffer {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             entries: Mutex::new(VecDeque::with_capacity(BUFFER_CAPACITY)),
             next_id: AtomicU64::new(1),

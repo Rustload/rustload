@@ -11,6 +11,8 @@ use std::{
 
 use anyhow::{Context, Result, bail};
 
+use crate::net::Network;
+
 #[derive(Debug, Clone)]
 pub struct Config {
     /// Address of the web UI / API.
@@ -23,6 +25,11 @@ pub struct Config {
     pub download_root: PathBuf,
     /// Disable the login screen (e.g. when an authenticating reverse proxy sits in front).
     pub auth_enabled: bool,
+    /// Host names accepted next to local ones while `auth_enabled` is off (see
+    /// [`crate::net::is_listed`]).
+    pub allowed_hosts: Vec<String>,
+    /// Reverse proxies whose `X-Forwarded-For` is believed.
+    pub trusted_proxies: Vec<Network>,
     /// Optional bootstrap admin account, created on first start when no user exists.
     pub admin_user: Option<String>,
     pub admin_password: Option<String>,
@@ -75,6 +82,8 @@ impl Config {
             config_dir: absolute(var("RUSTLOAD_CONFIG_DIR").unwrap_or_else(|| "./config".into()))?,
             download_root: absolute(var("RUSTLOAD_DOWNLOAD_DIR").unwrap_or_else(|| "./downloads".into()))?,
             auth_enabled: parse_bool("RUSTLOAD_AUTH")?.unwrap_or(true),
+            allowed_hosts: parse_hosts(&var("RUSTLOAD_ALLOWED_HOSTS").unwrap_or_default())?,
+            trusted_proxies: parse_networks(&var("RUSTLOAD_TRUSTED_PROXIES").unwrap_or_default())?,
             admin_user,
             admin_password,
             secure_cookies: parse_bool("RUSTLOAD_SECURE_COOKIES")?.unwrap_or(false),
@@ -97,6 +106,8 @@ impl Config {
             config_dir,
             download_root,
             auth_enabled: true,
+            allowed_hosts: Vec::new(),
+            trusted_proxies: Vec::new(),
             admin_user: Some(username.to_owned()),
             admin_password: Some(crate::util::random_token()),
             secure_cookies: false,
@@ -140,6 +151,33 @@ fn parse_bool(name: &str) -> Result<Option<bool>> {
         .transpose()
 }
 
+fn entries(list: &str) -> impl Iterator<Item = &str> {
+    list.split(',').map(str::trim).filter(|entry| !entry.is_empty())
+}
+
+/// `rustload.example.com, *.example.org`: names only, as a browser sends them (no port, no scheme).
+fn parse_hosts(list: &str) -> Result<Vec<String>> {
+    entries(list)
+        .map(|entry| {
+            let name = entry.strip_prefix("*.").unwrap_or(entry);
+            if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) {
+                bail!("invalid value for RUSTLOAD_ALLOWED_HOSTS: `{entry}` (expected example.com or *.example.com)");
+            }
+            Ok(entry.trim_end_matches('.').to_ascii_lowercase())
+        })
+        .collect()
+}
+
+fn parse_networks(list: &str) -> Result<Vec<Network>> {
+    entries(list)
+        .map(|entry| {
+            entry.parse().ok().with_context(|| {
+                format!("invalid value for RUSTLOAD_TRUSTED_PROXIES: `{entry}` (expected 172.18.0.2 or 172.18.0.0/16)")
+            })
+        })
+        .collect()
+}
+
 #[cfg(test)]
 impl Config {
     /// A configuration whose folders live in `dir`.
@@ -150,6 +188,8 @@ impl Config {
             config_dir: dir.join("config"),
             download_root: dir.join("downloads"),
             auth_enabled: false,
+            allowed_hosts: Vec::new(),
+            trusted_proxies: Vec::new(),
             admin_user: None,
             admin_password: None,
             secure_cookies: false,
@@ -159,5 +199,24 @@ impl Config {
             umask: None,
             desktop: false,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_lists_of_hosts_and_networks() {
+        assert_eq!(
+            parse_hosts(" Rustload.Example.com, *.example.org,, ").unwrap(),
+            ["rustload.example.com", "*.example.org"]
+        );
+        for invalid in ["https://example.com", "example.com:8800", "*", "*.", "a.*.com"] {
+            assert!(parse_hosts(invalid).is_err(), "{invalid}");
+        }
+        assert_eq!(parse_networks("172.18.0.0/16, ::1").unwrap().len(), 2);
+        assert!(parse_networks("").unwrap().is_empty());
+        assert!(parse_networks("172.18.0.0/16,traefik").is_err());
     }
 }
