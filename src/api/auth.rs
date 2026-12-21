@@ -5,7 +5,7 @@
 
 use std::{
     collections::HashMap,
-    net::{IpAddr, SocketAddr},
+    net::IpAddr,
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -13,7 +13,7 @@ use std::{
 use argon2::{Argon2, PasswordHasher, PasswordVerifier};
 use axum::{
     Extension, Json,
-    extract::{ConnectInfo, Query, Request, State},
+    extract::{Query, Request, State},
     http::{HeaderValue, Method, StatusCode},
     middleware::Next,
     response::{IntoResponse, Redirect, Response},
@@ -21,12 +21,13 @@ use axum::{
 use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
 use serde::Deserialize;
 use serde_json::json;
+use tokio::sync::Semaphore;
 
-use super::AppState;
+use super::{AppState, client::Client};
 use crate::{
     db,
     error::{ApiError, ApiResult},
-    util::{now, random_token, sha256_hex},
+    util::{constant_time_eq, log_name, now, random_token, sha256_hex},
 };
 
 const COOKIE: &str = "rustload_session";
@@ -36,18 +37,48 @@ const MIN_PASSWORD_LEN: usize = 8;
 /// Failed logins allowed per client address and window before answering 429.
 const MAX_FAILURES: u32 = 20;
 const FAILURE_WINDOW: Duration = Duration::from_secs(15 * 60);
+/// Slows down guessing without blocking legitimate users for long.
+const FAILURE_DELAY: Duration = Duration::from_secs(1);
+
+/// Each Argon2 run takes 19 MiB and a CPU core: more of them wait for their turn.
+static HASHING: Semaphore = Semaphore::const_new(2);
+/// Hash of a password nobody has, with the parameters of [`hash_password`]: checked for unknown
+/// users, so that the answer takes the same time whether the name exists or not.
+const UNKNOWN_USER_HASH: &str =
+    "$argon2id$v=19$m=19456,t=2,p=1$gnyBRdQpslbHUQjPPggr+g$3KvPv8xDTeSye+agmlGRnQs88jHb/t4lln9JuIy52Pg";
 
 /// How long the desktop app's login addresses stay valid.
 const HANDOFF_TTL: Duration = Duration::from_secs(60);
 
-#[derive(Default)]
 pub struct AuthState {
+    /// Attempts per client address since the start of their window, cleared by a success.
     failures: Mutex<HashMap<IpAddr, (u32, Instant)>>,
+    /// Asked to create the first account from outside the local network.
+    setup_code: String,
     /// SHA-256 of the single-use codes issued to the desktop app, with their creation time.
     handoffs: Mutex<Vec<(String, Instant)>>,
 }
 
+impl Default for AuthState {
+    fn default() -> Self {
+        Self { failures: Mutex::default(), setup_code: new_setup_code(), handoffs: Mutex::default() }
+    }
+}
+
 impl AuthState {
+    /// The code `POST /api/auth/setup` asks for, new at every start.
+    pub fn setup_code(&self) -> &str {
+        &self.setup_code
+    }
+
+    /// Whether `code` is the setup code, however it was typed (case, dash, spaces).
+    fn is_setup_code(&self, code: &str) -> bool {
+        let plain = |code: &str| -> String {
+            code.chars().filter(char::is_ascii_alphanumeric).map(|c| c.to_ascii_uppercase()).collect()
+        };
+        constant_time_eq(plain(code).as_bytes(), plain(&self.setup_code).as_bytes())
+    }
+
     /// A new single-use code for `/api/auth/handoff`.
     pub fn issue_handoff(&self) -> String {
         let code = random_token();
@@ -67,12 +98,9 @@ impl AuthState {
         handoffs.len() < before
     }
 
-    fn blocked(&self, ip: IpAddr) -> bool {
-        let failures = self.failures.lock().expect("poisoned");
-        failures.get(&ip).is_some_and(|(count, since)| *count >= MAX_FAILURES && since.elapsed() < FAILURE_WINDOW)
-    }
-
-    fn record_failure(&self, ip: IpAddr) {
+    /// Counts an attempt of `ip` before it is checked: requests sent in parallel would otherwise
+    /// all pass while none has failed yet. A success clears the count (see [`Self::clear`]).
+    fn reserve(&self, ip: IpAddr) -> ApiResult<()> {
         let mut failures = self.failures.lock().expect("poisoned");
         if failures.len() > 1024 {
             failures.retain(|_, (_, since)| since.elapsed() < FAILURE_WINDOW);
@@ -81,12 +109,30 @@ impl AuthState {
         if entry.1.elapsed() >= FAILURE_WINDOW {
             *entry = (0, Instant::now());
         }
+        if entry.0 >= MAX_FAILURES {
+            return Err(ApiError::new(
+                StatusCode::TOO_MANY_REQUESTS,
+                "TOO_MANY_ATTEMPTS",
+                "too many failed attempts, try again later",
+            ));
+        }
         entry.0 += 1;
+        Ok(())
     }
 
     fn clear(&self, ip: IpAddr) {
         self.failures.lock().expect("poisoned").remove(&ip);
     }
+}
+
+/// `ABCD-1234`, without the letters and digits that look alike.
+fn new_setup_code() -> String {
+    const LETTERS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ";
+    const DIGITS: &[u8] = b"23456789";
+    let pick = |set: &[u8]| char::from(set[rand::random_range(0..set.len())]);
+    let letters: String = (0..4).map(|_| pick(LETTERS)).collect();
+    let digits: String = (0..4).map(|_| pick(DIGITS)).collect();
+    format!("{letters}-{digits}")
 }
 
 /// The authenticated caller, available to handlers as an extension.
@@ -179,11 +225,11 @@ pub(super) fn is_api_key(state: &AppState, key: &str) -> bool {
     !expected.is_empty() && constant_time_eq(key.as_bytes(), expected.as_bytes())
 }
 
-fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
-}
-
-pub async fn status(State(state): State<AppState>, jar: CookieJar) -> ApiResult<Json<serde_json::Value>> {
+pub async fn status(
+    State(state): State<AppState>,
+    client: Client,
+    jar: CookieJar,
+) -> ApiResult<Json<serde_json::Value>> {
     let setup_required = state.config.auth_enabled && db::users::count(state.db()).await? == 0;
     let user = match jar.get(COOKIE) {
         Some(cookie) if state.config.auth_enabled => db::users::session_user(state.db(), &sha256_hex(cookie.value()))
@@ -194,6 +240,7 @@ pub async fn status(State(state): State<AppState>, jar: CookieJar) -> ApiResult<
     Ok(Json(json!({
         "auth_enabled": state.config.auth_enabled,
         "setup_required": setup_required,
+        "setup_code_required": setup_required && !client.local,
         "user": user,
         "desktop": state.config.desktop,
     })))
@@ -242,14 +289,26 @@ pub struct Credentials {
     remember: bool,
 }
 
+#[derive(Deserialize)]
+pub struct Setup {
+    username: String,
+    password: String,
+    /// The code printed in the log, needed unless the request plainly comes from the local network.
+    code: Option<String>,
+}
+
 pub async fn setup(
     State(state): State<AppState>,
+    client: Client,
     jar: CookieJar,
-    Json(body): Json<Credentials>,
+    Json(body): Json<Setup>,
 ) -> ApiResult<Response> {
     let already = || ApiError::conflict("ALREADY_SETUP", "an administrator account already exists");
     if db::users::count(state.db()).await? > 0 {
         return Err(already());
+    }
+    if !client.local {
+        check_setup_code(&state, client.ip, body.code.as_deref()).await?;
     }
     let username = validate_username(&body.username)?;
     validate_password(&body.password)?;
@@ -257,40 +316,47 @@ pub async fn setup(
     let id = db::users::insert_first(state.db(), &username, &hash_password(body.password).await?)
         .await?
         .ok_or_else(already)?;
-    tracing::info!("administrator account `{username}` created");
+    tracing::info!("administrator account `{}` created from {}", log_name(&username), client.ip);
     open_session(&state, jar, id, &username, true).await
+}
+
+/// Until the administrator exists, anyone reaching the address could create it: the code proves
+/// access to the logs. Wrong codes count like failed logins.
+async fn check_setup_code(state: &AppState, ip: IpAddr, code: Option<&str>) -> ApiResult<()> {
+    let refused = |message| Err(ApiError::new(StatusCode::FORBIDDEN, "SETUP_CODE", message));
+    let Some(code) = code.map(str::trim).filter(|code| !code.is_empty()) else {
+        return refused("enter the setup code printed in Rustload's log");
+    };
+    state.auth.reserve(ip)?;
+    if state.auth.is_setup_code(code) {
+        state.auth.clear(ip);
+        return Ok(());
+    }
+    tracing::warn!("wrong setup code from {ip}");
+    tokio::time::sleep(FAILURE_DELAY).await;
+    refused("wrong setup code: use the one printed in Rustload's log when it last started")
 }
 
 pub async fn login(
     State(state): State<AppState>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    client: Client,
     jar: CookieJar,
     Json(body): Json<Credentials>,
 ) -> ApiResult<Response> {
-    let ip = peer.ip();
-    if state.auth.blocked(ip) {
-        return Err(ApiError::new(
-            StatusCode::TOO_MANY_REQUESTS,
-            "TOO_MANY_ATTEMPTS",
-            "too many failed logins, try again later",
-        ));
-    }
+    let ip = client.ip;
+    state.auth.reserve(ip)?;
     let user = db::users::find_by_name(state.db(), body.username.trim()).await?;
-    let valid = match &user {
-        Some(user) => verify_password(body.password, user.password_hash.clone()).await,
-        None => false,
-    };
+    let hash = user.as_ref().map_or(UNKNOWN_USER_HASH, |user| user.password_hash.as_str()).to_owned();
+    let valid = verify_password(body.password, hash).await;
     match user {
         Some(user) if valid => {
             state.auth.clear(ip);
-            tracing::info!("`{}` logged in from {ip}", user.username);
+            tracing::info!("`{}` logged in from {ip}", log_name(&user.username));
             open_session(&state, jar, user.id, &user.username, body.remember).await
         }
         _ => {
-            state.auth.record_failure(ip);
-            tracing::warn!("failed login for `{}` from {ip}", body.username.trim());
-            // Slows down guessing without blocking legitimate users for long.
-            tokio::time::sleep(Duration::from_secs(1)).await;
+            tracing::warn!("failed login for `{}` from {ip}", log_name(body.username.trim()));
+            tokio::time::sleep(FAILURE_DELAY).await;
             Err(ApiError::new(StatusCode::UNAUTHORIZED, "INVALID_CREDENTIALS", "invalid username or password"))
         }
     }
@@ -374,7 +440,7 @@ pub async fn change_password(
     if let Some(token_hash) = &caller.token_hash {
         db::users::delete_other_sessions(state.db(), user_id, token_hash).await?;
     }
-    tracing::info!("password of `{}` changed", user.username);
+    tracing::info!("password of `{}` changed", log_name(&user.username));
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -396,18 +462,26 @@ fn validate_password(password: &str) -> ApiResult<()> {
     Ok(())
 }
 
-/// Argon2 is deliberately slow: run it off the async workers.
 pub async fn hash_password(password: String) -> ApiResult<String> {
-    tokio::task::spawn_blocking(move || Argon2::default().hash_password(password.as_bytes()).map(|h| h.to_string()))
-        .await
-        .map_err(ApiError::internal)?
+    argon2(move || Argon2::default().hash_password(password.as_bytes()).map(|h| h.to_string()))
+        .await?
         .map_err(ApiError::internal)
 }
 
 async fn verify_password(password: String, hash: String) -> bool {
-    tokio::task::spawn_blocking(move || Argon2::default().verify_password(password.as_bytes(), hash.as_str()).is_ok())
-        .await
-        .unwrap_or(false)
+    argon2(move || Argon2::default().verify_password(password.as_bytes(), hash.as_str()).is_ok()).await.unwrap_or(false)
+}
+
+/// Runs a hash off the async workers (it is deliberately slow), at most two at a time. The permit
+/// goes with it: a client that hangs up does not free its slot while the hash still runs.
+async fn argon2<T: Send + 'static>(hash: impl FnOnce() -> T + Send + 'static) -> ApiResult<T> {
+    let permit = HASHING.acquire().await.map_err(ApiError::internal)?;
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        hash()
+    })
+    .await
+    .map_err(ApiError::internal)
 }
 
 /// Creates the administrator from `RUSTLOAD_ADMIN_USER`/`RUSTLOAD_ADMIN_PASSWORD` on first start.
@@ -421,7 +495,7 @@ pub async fn bootstrap_admin(db: &db::Db, username: Option<&str>, password: Opti
     let hash =
         hash_password(password.to_owned()).await.map_err(|_| anyhow::anyhow!("cannot hash the admin password"))?;
     db::users::insert(db, &username, &hash).await?;
-    tracing::info!("administrator account `{username}` created");
+    tracing::info!("administrator account `{}` created", log_name(&username));
     Ok(())
 }
 
@@ -437,10 +511,18 @@ mod tests {
         assert!(!verify_password("wrong".into(), hash).await);
     }
 
+    #[tokio::test]
+    async fn unknown_users_cost_the_same_hash() {
+        let parameters = |hash: &str| hash.rsplitn(3, '$').last().unwrap().to_owned();
+        let hash = hash_password("anything".into()).await.unwrap();
+        assert_eq!(parameters(UNKNOWN_USER_HASH), parameters(&hash));
+        assert_eq!(UNKNOWN_USER_HASH.len(), hash.len());
+    }
+
     #[test]
-    fn compares_in_constant_time() {
-        assert!(constant_time_eq(b"abc", b"abc"));
-        assert!(!constant_time_eq(b"abc", b"abd"));
-        assert!(!constant_time_eq(b"abc", b"abcd"));
+    fn accepts_the_setup_code_however_it_is_typed() {
+        let auth = AuthState { setup_code: "ABCD-2345".into(), ..AuthState::default() };
+        assert!(auth.is_setup_code("ABCD-2345") && auth.is_setup_code(" abcd2345 "));
+        assert!(!auth.is_setup_code("") && !auth.is_setup_code("ABCD-2346") && !auth.is_setup_code("ABCD"));
     }
 }

@@ -4,6 +4,7 @@ mod accounts;
 mod auth;
 mod backup;
 mod categories;
+mod client;
 mod diagnostics;
 mod events;
 mod history;
@@ -17,6 +18,8 @@ mod settings;
 mod stats;
 mod system;
 mod telegram;
+#[cfg(test)]
+mod tests;
 mod views;
 
 use std::{
@@ -70,18 +73,22 @@ impl AppState {
     }
 }
 
+/// Largest body accepted by `/api/auth/*`: anyone can send one, and it holds a name and a password.
+const MAX_AUTH_BODY: usize = 16 * 1024;
+
 pub fn router(state: AppState) -> Router {
+    let auth_body = DefaultBodyLimit::max(MAX_AUTH_BODY);
     let public = Router::new()
         .route("/api/auth/status", get(auth::status))
-        .route("/api/auth/setup", post(auth::setup))
-        .route("/api/auth/login", post(auth::login))
+        .route("/api/auth/setup", post(auth::setup).layer(auth_body))
+        .route("/api/auth/login", post(auth::login).layer(auth_body))
         .route("/api/auth/handoff", get(auth::handoff))
         .route("/api/desktop/pair", post(pairing::pair).options(pairing::preflight))
         .route("/api/health", get(monitoring::health));
 
     let protected = Router::new()
         .route("/api/auth/logout", post(auth::logout))
-        .route("/api/auth/password", put(auth::change_password))
+        .route("/api/auth/password", put(auth::change_password).layer(auth_body))
         .route("/api/system", get(system::info))
         .route("/api/queue/pause", post(system::pause))
         .route("/api/queue/resume", post(system::resume))
@@ -135,6 +142,7 @@ pub fn router(state: AppState) -> Router {
         .merge(api)
         .route("/metrics", get(monitoring::metrics))
         .fallback(crate::web::serve)
+        .layer(middleware::from_fn_with_state(state.clone(), client::guard_host))
         .layer(DefaultBodyLimit::max(32 * 1024 * 1024))
         .layer(CompressionLayer::new())
         .layer(SetResponseHeaderLayer::overriding(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff")))

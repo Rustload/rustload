@@ -60,6 +60,39 @@ pub fn sha256_hex(input: &str) -> String {
     hex::encode(Sha256::digest(input.as_bytes()))
 }
 
+/// Characters of a name kept by [`log_name`].
+const LOG_NAME_LEN: usize = 64;
+
+/// A name given by someone else, as written in the logs: control characters are escaped (a line
+/// feed would forge a log line, an escape sequence act on the terminal) and long names are cut.
+pub fn log_name(name: &str) -> String {
+    let mut chars = name.chars();
+    let mut safe = escape_control(&chars.by_ref().take(LOG_NAME_LEN).collect::<String>());
+    if chars.next().is_some() {
+        safe.push('…');
+    }
+    safe
+}
+
+/// Escapes the characters that would leave the line or act on the terminal: control characters,
+/// Unicode line separators and text direction overrides.
+pub fn escape_control(text: &str) -> String {
+    let mut safe = String::with_capacity(text.len());
+    for c in text.chars() {
+        if c.is_control() || matches!(c, '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}') {
+            safe.extend(c.escape_default());
+        } else {
+            safe.push(c);
+        }
+    }
+    safe
+}
+
+/// Compares secrets in a time that does not tell how much of them matches.
+pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
 /// `abcd••••wxyz` — enough to recognise a secret without disclosing it.
 pub fn mask_secret(secret: &str) -> String {
     let chars: Vec<char> = secret.chars().collect();
@@ -161,6 +194,21 @@ mod tests {
     fn masks_secrets() {
         assert_eq!(mask_secret("abcdefghijkl"), "abcd••••ijkl");
         assert_eq!(mask_secret("short"), "••••");
+    }
+
+    #[test]
+    fn makes_names_safe_for_the_logs() {
+        assert_eq!(log_name("Zoé 🎬"), "Zoé 🎬");
+        assert_eq!(log_name("a\r\n2026 INFO forged\u{1b}[2J"), r"a\r\n2026 INFO forged\u{1b}[2J");
+        assert_eq!(log_name(&"é".repeat(64)), "é".repeat(64));
+        assert_eq!(log_name(&"é".repeat(65)), format!("{}…", "é".repeat(64)));
+    }
+
+    #[test]
+    fn compares_in_constant_time() {
+        assert!(constant_time_eq(b"abc", b"abc"));
+        assert!(!constant_time_eq(b"abc", b"abd"));
+        assert!(!constant_time_eq(b"abc", b"abcd"));
     }
 
     #[test]

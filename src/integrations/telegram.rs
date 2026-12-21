@@ -708,21 +708,7 @@ mod tests {
         let db = db::open(&dir.path().join("rustload.db")).await.unwrap();
         let settings = Arc::new(crate::settings::SettingsStore::load(db.clone()).await.unwrap());
         settings.modify(|s| s.telegram_bot.allowed_chats = vec!["42".into()]).await.unwrap();
-        let config = Arc::new(crate::config::Config {
-            bind: "127.0.0.1:0".parse().unwrap(),
-            cnl_bind: "127.0.0.1:0".parse().unwrap(),
-            config_dir: dir.path().to_path_buf(),
-            download_root: dir.path().join("downloads"),
-            auth_enabled: true,
-            admin_user: None,
-            admin_password: None,
-            secure_cookies: false,
-            log_filter: String::new(),
-            puid: None,
-            pgid: None,
-            umask: None,
-            desktop: false,
-        });
+        let config = Arc::new(crate::config::Config::for_tests(dir.path()));
         let events = Arc::new(crate::events::EventBus::new());
         let engine = Engine::new(db.clone(), config, settings, events, CancellationToken::new()).await.unwrap();
 

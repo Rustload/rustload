@@ -19,6 +19,7 @@ mod integrations;
 mod logging;
 mod media;
 mod models;
+mod net;
 mod privileges;
 mod settings;
 mod stats;
@@ -76,7 +77,10 @@ impl Server {
         let engine = Engine::new(db, config.clone(), settings, events.clone(), shutdown.clone()).await?;
 
         if !config.auth_enabled {
-            tracing::warn!("authentication is disabled (RUSTLOAD_AUTH=false): protect access to this instance");
+            tracing::warn!(
+                "authentication is disabled (RUSTLOAD_AUTH=false): protect access to this instance; public host names \
+                 are refused unless listed in RUSTLOAD_ALLOWED_HOSTS"
+            );
         }
         match engine.extractor.tool_name() {
             Some(tool) => tracing::info!("archive extraction with {tool}"),
@@ -98,6 +102,14 @@ impl Server {
         let engine_task = tokio::spawn(engine.clone().run());
 
         let state = api::AppState::new(engine.clone(), config.clone(), logs, address);
+        if config.auth_enabled && db::users::count(&engine.db).await? == 0 {
+            // A warning, so that it shows whatever the log level usually is.
+            tracing::warn!(
+                "no account yet: open the interface to create the administrator. Setup code, asked from outside the \
+                 local network: {}",
+                state.auth.setup_code()
+            );
+        }
         let serve_task = {
             let (state, token) = (state.clone(), shutdown.clone());
             tokio::spawn(async move {
