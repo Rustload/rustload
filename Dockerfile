@@ -45,7 +45,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,id=rustload-cargo-regist
 # --- 7-Zip ------------------------------------------------------------------------------------
 # Official static build, from the GitHub releases 7-zip.org links to: distribution packages are
 # compiled without the RAR codec.
-FROM --platform=$BUILDPLATFORM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS sevenzip
+FROM --platform=$BUILDPLATFORM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS sevenzip
 ARG TARGETARCH
 ARG SEVENZIP_VERSION=26.06
 ARG SEVENZIP_SHA256_AMD64=2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e
@@ -65,7 +65,7 @@ RUN apk add --no-cache curl xz \
 # --- yt-dlp -----------------------------------------------------------------------------------
 # Official standalone musl build (needs only musl and zlib). Media sites change often: the copy
 # installed from Settings > Video sites into /config/bin takes precedence and is kept up to date.
-FROM --platform=$BUILDPLATFORM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS ytdlp
+FROM --platform=$BUILDPLATFORM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS ytdlp
 ARG TARGETARCH
 ARG YTDLP_VERSION=2026.08.19
 ARG YTDLP_SHA256_AMD64=f3dec9cfeaf304cec98290fe41c6ad465d4b747d302473559643e7af24929722
@@ -81,7 +81,7 @@ RUN apk add --no-cache curl \
  && install -m 755 /tmp/yt-dlp /yt-dlp
 
 # --- Runtime -----------------------------------------------------------------------------------
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 LABEL org.opencontainers.image.title="Rustload" \
       org.opencontainers.image.description="Fast, lightweight, self-hosted download manager with debrid support" \
       org.opencontainers.image.url="https://github.com/rustload/rustload" \
