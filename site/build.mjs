@@ -14,9 +14,12 @@ const LANGS = ['en', 'fr']
 
 const read = (file) => readFileSync(join(ROOT, file), 'utf8')
 const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+/** The text of a page of ours, for the search: what is between the tags. */
 const plain = (html) =>
   html
-    .replace(/<[^>]*>?/g, '')
+    .split('<')
+    .map((part, i) => (i ? part.slice(part.indexOf('>') + 1) : part))
+    .join('')
     .replace(/&(amp|lt|gt|quot|#39);/g, (_, name) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[name])
 
 /** The anchor GitHub gives a heading, so that the same links work in both places. */
