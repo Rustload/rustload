@@ -1,5 +1,6 @@
 import { ApiError } from '$lib/api'
 import { t } from '$lib/i18n/index.svelte'
+import { say } from '$lib/i18n/server.svelte'
 import { appWindow, iconPlace } from '$lib/utils/app'
 
 export type ToastLevel = 'success' | 'info' | 'warning' | 'error'
@@ -34,7 +35,7 @@ class Toasts {
 export function errorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.code === 'NETWORK') return networkMessage()
-    return err.message || t('errors.generic', { message: err.code })
+    return say(err.message) || t('errors.generic', { message: err.code })
   }
   return t('errors.generic', { message: err instanceof Error ? err.message : String(err) })
 }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import TextArea from './TextArea.svelte'
+  import { inputClass } from './styles'
 
   /** Edits a string list as one entry per line. */
   type Props = {
@@ -8,10 +8,9 @@
     id?: string
     describedBy?: string
     rows?: number
-    placeholder?: string
   }
 
-  let { values = $bindable(), id, describedBy, rows = 4, placeholder }: Props = $props()
+  let { values = $bindable(), id, describedBy, rows = 4 }: Props = $props()
 
   let text = $state('')
 
@@ -22,7 +21,7 @@
       .filter(Boolean)
   }
 
-  // Re-sync the text when the list changes from outside (e.g. "discard changes").
+  // Re-sync the text when the list changes from outside.
   $effect.pre(() => {
     const next = values
     untrack(() => {
@@ -31,14 +30,12 @@
   })
 </script>
 
-<TextArea
+<textarea
   {id}
   {rows}
-  {placeholder}
-  mono
   spellcheck={false}
   autocomplete="off"
   aria-describedby={describedBy}
   bind:value={text}
   oninput={() => (values = parse(text))}
-/>
+  class="{inputClass} h-auto resize-y py-2 font-mono text-small leading-relaxed"></textarea>

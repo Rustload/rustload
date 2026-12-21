@@ -1,7 +1,7 @@
 import { t } from '$lib/i18n/index.svelte'
 
 /** The server's rule (`MIN_PASSWORD_LEN`), counted in characters. */
-export const MIN_PASSWORD_LENGTH = 8
+const MIN_PASSWORD_LENGTH = 8
 
 export type PasswordCheck = { next: string | null; confirm: string | null; ok: boolean }
 

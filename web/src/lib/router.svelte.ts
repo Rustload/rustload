@@ -17,12 +17,14 @@ class Router {
     if (path !== this.path) window.location.hash = path
   }
 
-  href(path: string): string {
-    return `#${path}`
+  /** Goes to `path` without leaving the current address in the browser history. */
+  replace(path: string): void {
+    window.history.replaceState(null, '', this.href(path))
+    this.path = path
   }
 
-  isActive(prefix: string): boolean {
-    return prefix === '/' ? this.path === '/' : this.path === prefix || this.path.startsWith(`${prefix}/`)
+  href(path: string): string {
+    return `#${path}`
   }
 }
 

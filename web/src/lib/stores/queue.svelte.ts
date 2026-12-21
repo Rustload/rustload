@@ -1,4 +1,4 @@
-import { api, type Download, type MoveTarget, type Package, type ProgressEvent } from '$lib/api'
+import { api, type Download, type Package, type ProgressEvent } from '$lib/api'
 import { isActiveDownload } from '$lib/utils/status'
 import { runWithToast } from './toasts.svelte'
 
@@ -21,28 +21,44 @@ class Queue {
   #live = new Set<number>()
   #refreshTimer: ReturnType<typeof setTimeout> | undefined
   #loading: Promise<void> | null = null
+  /** Something changed while the list was being fetched. */
+  #stale = false
+  /** How long the last fetch took, in ms. */
+  #cost = 0
 
   async load(): Promise<void> {
-    if (this.#loading) return this.#loading
+    if (this.#loading) {
+      this.#stale = true
+      return this.#loading
+    }
     this.#loading = (async () => {
+      const start = performance.now()
       try {
-        const { packages } = await api.packages.list()
-        this.packages = packages
-        this.#reindex()
-        this.loaded = true
+        do {
+          this.#stale = false
+          const { packages } = await api.packages.list()
+          this.packages = packages
+          this.#reindex()
+          this.loaded = true
+        } while (this.#stale)
       } finally {
+        this.#cost = performance.now() - start
         this.#loading = null
       }
     })()
     return this.#loading
   }
 
-  /** Refetches soon; several invalidations in a burst cause a single request. */
+  /** Refetches soon; several invalidations in a burst cause a single request. A list of thousands of
+   *  files is heavy: the longer it takes, the less often it is fetched. */
   invalidate(): void {
-    clearTimeout(this.#refreshTimer)
-    this.#refreshTimer = setTimeout(() => {
-      this.load().catch(() => {})
-    }, 150)
+    this.#refreshTimer ??= setTimeout(
+      () => {
+        this.#refreshTimer = undefined
+        this.load().catch(() => {})
+      },
+      Math.max(150, this.#cost * 3),
+    )
   }
 
   applyProgress(event: ProgressEvent): void {
@@ -91,6 +107,8 @@ class Queue {
   }
 
   package(id: number): Package | undefined {
+    // The index is rebuilt with the list: reading the list keeps callers up to date.
+    void this.packages
     return this.#packages.get(id)
   }
 
@@ -100,10 +118,6 @@ class Queue {
     const ok = await runWithToast(action)
     if (ok) this.invalidate()
     return ok
-  }
-
-  move(id: number, to: MoveTarget): Promise<boolean> {
-    return this.run(() => api.packages.move(id, to))
   }
 
   /** Optimistically applies a new package order, then persists it. */

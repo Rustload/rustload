@@ -23,3 +23,23 @@ export function containsLinks(text: string): boolean {
 export function isTorrentFile(file: File): boolean {
   return file.name.toLowerCase().endsWith('.torrent')
 }
+
+/** Addresses of the user's own network: private IPs and names only a local resolver knows. */
+export function isPrivateAddress(url: string): boolean {
+  if (!HTTP_RE.test(url)) return false
+  const host = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  if (host.includes(':')) return /^(::1?$|f[cd]|fe[89ab]|::ffff:)/.test(host)
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+    const [a, b] = host.split('.').map(Number)
+    return (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 100 && b >= 64 && b < 128) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b < 32) ||
+      (a === 192 && b === 168)
+    )
+  }
+  return !host.includes('.') || /\.(local|lan|home|internal|intranet|localdomain|home\.arpa)$/.test(host)
+}

@@ -5,6 +5,8 @@ export type User = { username: string }
 export type AuthStatus = {
   auth_enabled: boolean
   setup_required: boolean
+  /** The account can only be created with the code written in the server's logs. */
+  setup_code_required?: boolean
   user: User | null
   /** Embedded in the desktop app, which opens it logged in. */
   desktop?: boolean
@@ -121,7 +123,7 @@ export type PackagePatch = {
   media?: MediaOptions
 }
 
-export type MoveTarget = 'top' | 'bottom' | 'up' | 'down'
+export type CategoryKind = '' | 'series' | 'movies'
 
 export type Category = {
   id: number
@@ -133,6 +135,10 @@ export type Category = {
   position: number
   /** Rule: regular expression matched against the package name, its links and file names. */
   pattern: string
+  /** Content sent here by itself, recognised by the release name. */
+  kind: CategoryKind
+  /** Sub-folders made for it: `{title}/Season {season}`. */
+  layout: string
   /** The folder is outside the download root and does not exist (an unmounted volume). */
   missing: boolean
 }
@@ -142,6 +148,8 @@ export type CategoryInput = {
   path: string
   extensions: string[]
   pattern?: string
+  kind?: CategoryKind
+  layout?: string
   is_default?: boolean
 }
 
@@ -218,6 +226,9 @@ export type Settings = {
     /** `''` follows the browser language. */
     language: '' | 'en' | 'fr'
     theme: 'dark' | 'light' | 'system'
+    /** Look of the interface in each mode (`lib/themes.ts`). */
+    light_variant: string
+    dark_variant: string
   }
   downloads: {
     max_parallel: number
@@ -273,6 +284,8 @@ export type Settings = {
   integrations: {
     api_key: string
     metrics: boolean
+    /** Answers Sonarr and Radarr as a download client. */
+    arr: { enabled: boolean }
   }
   media: MediaSettings
   telegram_bot: {
@@ -405,6 +418,40 @@ export type DiagnosticCheck = {
   hint: string | null
 }
 
+export type PluginSetting = {
+  key: string
+  label: string
+  type: 'text' | 'url' | 'secret' | 'toggle' | 'select'
+  placeholder: string | null
+  help: string | null
+  required: boolean
+  /** `select` only. */
+  options: { value: string; label: string }[]
+  /** Current value; never sent for a secret, which only says whether it is `set`. */
+  value?: string | boolean
+  set: boolean
+}
+
+export type Plugin = {
+  id: string
+  name: string
+  description: string
+  version: string
+  author: string | null
+  homepage: string | null
+  /** Shipped with Rustload. */
+  builtin: boolean
+  enabled: boolean
+  /** Every required setting is filled in. */
+  /** Servers it may contact, besides the addresses of its settings. */
+  hosts: string[]
+  settings: PluginSetting[]
+  capabilities: ('finished' | 'failed' | 'hoster' | 'organize' | 'test')[]
+  /** Why it cannot be loaded. */
+  error: string | null
+  last_error: string | null
+}
+
 export type RestoreResult = {
   settings: boolean
   categories: number
@@ -412,6 +459,8 @@ export type RestoreResult = {
   packages: number
   /** Parts that were skipped (unknown provider, package that could not be re-added…), in English. */
   errors: string[]
+  /** Settings that run programs, kept as they are when the backup had others. */
+  skipped: { key: string; value: string }[]
 }
 
 // ---- Server-Sent Events payloads ----

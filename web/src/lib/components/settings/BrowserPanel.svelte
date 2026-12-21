@@ -3,13 +3,12 @@
   import Bookmark from '@lucide/svelte/icons/bookmark'
   import Copy from '@lucide/svelte/icons/copy'
   import ExternalLink from '@lucide/svelte/icons/external-link'
-  import { EXTENSION_URL } from '$lib/config'
+  import { docs } from '$lib/config'
   import { t } from '$lib/i18n/index.svelte'
   import { auth } from '$lib/stores/auth.svelte'
   import { pwa } from '$lib/stores/pwa.svelte'
-  import { toasts } from '$lib/stores/toasts.svelte'
   import { appWindow } from '$lib/utils/app'
-  import { copyText } from '$lib/utils/clipboard'
+  import { copy } from '$lib/actions'
   import Button from '../ui/Button.svelte'
   import IconButton from '../ui/IconButton.svelte'
   import Panel from '../ui/Panel.svelte'
@@ -21,10 +20,6 @@
   )}+'?add='+encodeURIComponent(s||location.href),'_blank')})()`
   /** The address the extension uses to reach the app on this computer. */
   const address = window.location.origin
-
-  async function copyAddress() {
-    if (await copyText(address)) toasts.success(t('common.copied'))
-  }
 </script>
 
 <Panel title={t('settings.browser.title')} description={t('settings.browser.intro')}>
@@ -32,7 +27,9 @@
     <div>
       <p class="font-medium">{t('settings.browser.extension')}</p>
       <p class="mt-0.5 mb-3 text-small text-fg-muted">{t('settings.browser.extensionHint')}</p>
-      <Button size="sm" icon={ExternalLink} href={EXTENSION_URL} external>{t('settings.browser.getExtension')}</Button>
+      <Button size="sm" icon={ExternalLink} href={docs('extension.html')} external>
+        {t('settings.browser.getExtension')}
+      </Button>
     </div>
     {#if auth.desktop}
       <!-- The app answers on this computer only: the extension needs its address, which can change port. -->
@@ -40,7 +37,7 @@
         <p class="text-small text-fg-muted">{t('settings.browser.extensionApp', { address })}</p>
         <div class="mt-2 flex items-center gap-1">
           <code class="rounded-control border border-line bg-sunken px-2 py-1 font-mono text-small">{address}</code>
-          <IconButton icon={Copy} label={t('common.copy')} size="sm" onclick={copyAddress} />
+          <IconButton icon={Copy} label={t('common.copy')} size="sm" onclick={() => copy(address)} />
         </div>
       </div>
     {:else}

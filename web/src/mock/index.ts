@@ -19,6 +19,7 @@ const state = {
   paused: false,
   settings: structuredClone(seed.settings),
   categories: structuredClone(seed.categories),
+  plugins: structuredClone(seed.plugins),
   accounts: empty ? [] : structuredClone(seed.accounts),
   queue: empty ? [] : seed.seedQueue(),
   history: empty ? [] : seed.seedHistory(),
@@ -71,6 +72,8 @@ const MOUNTS = ['/downloads', '/movies', '/tv']
 const resolveCategory = (c: (typeof state.categories)[number]) => ({
   ...c,
   pattern: c.pattern ?? '',
+  kind: c.kind ?? '',
+  layout: c.layout ?? '',
   resolved_path: c.path.startsWith('/') ? c.path : `/downloads${c.path ? `/${c.path}` : ''}`,
   missing: c.path.startsWith('/') && !MOUNTS.some((m) => c.path === m || c.path.startsWith(`${m}/`)),
 })
@@ -158,7 +161,6 @@ const routes: [string, RegExp, Handler][] = [
   ['POST', /^queue\/resume$/, () => ((state.paused = false), system())],
 
   ['GET', /^packages$/, () => ({ packages: state.queue })],
-  ['POST', /^packages$/, (_m, b) => ({ packages: addPackages(b) })],
   [
     'POST',
     /^packages\/batch$/,
@@ -179,7 +181,11 @@ const routes: [string, RegExp, Handler][] = [
   ['POST', /^extraction\/7zip\/install$/, () => system()],
   ['GET', /^stats$/, (_m, _b, q) => extras.stats(Number(q.get('days') ?? 30))],
   ['GET', /^system\/diagnostics$/, () => ({ checks: extras.diagnostics })],
-  ['POST', /^backup\/restore$/, () => ({ settings: true, categories: 4, accounts: 2, packages: 3 })],
+  [
+    'POST',
+    /^backup\/restore$/,
+    () => ({ settings: true, categories: 4, accounts: 2, packages: 3, errors: [], skipped: [] }),
+  ],
   [
     'POST',
     /^integrations\/telegram\/test$/,
@@ -278,7 +284,10 @@ const routes: [string, RegExp, Handler][] = [
     /^history$/,
     (_m, _b, q) => {
       const needle = (q.get('q') ?? '').toLowerCase()
-      const items = state.history.filter((p) => p.name.toLowerCase().includes(needle))
+      const folder = Number(q.get('category_id') ?? 0)
+      const items = state.history.filter(
+        (p) => p.name.toLowerCase().includes(needle) && (!folder || p.category_id === folder),
+      )
       const offset = Number(q.get('offset') ?? 0)
       return { items: items.slice(offset, offset + Number(q.get('limit') ?? 50)), total: items.length }
     },
@@ -301,6 +310,38 @@ const routes: [string, RegExp, Handler][] = [
     },
   ],
 
+  ['GET', /^plugins$/, () => ({ plugins: state.plugins })],
+  [
+    'PUT',
+    /^plugins\/([\w-]+)$/,
+    (m, b) => {
+      const plugin = state.plugins.find((p) => p.id === m[1])!
+      if (b.enabled !== undefined) plugin.enabled = b.enabled
+      for (const s of plugin.settings) {
+        if (b.settings?.[s.key] === undefined) continue
+        if (s.type === 'secret') s.set = true
+        else s.value = b.settings[s.key]
+      }
+      return plugin
+    },
+  ],
+  [
+    'POST',
+    /^plugins$/,
+    () => {
+      const plugin = {
+        ...structuredClone(seed.plugins[0]),
+        id: 'example',
+        name: 'Example',
+        builtin: false,
+        enabled: false,
+      }
+      state.plugins.push(plugin)
+      return plugin
+    },
+  ],
+  ['DELETE', /^plugins\/([\w-]+)$/, (m) => void (state.plugins = state.plugins.filter((p) => p.id !== m[1]))],
+  ['POST', /^plugins\/([\w-]+)\/test$/, () => ({ message: 'Connected to Salon (10.11.2)' })],
   ['GET', /^categories$/, () => ({ categories: state.categories.map(resolveCategory), download_root: '/downloads' })],
   [
     'POST',
@@ -310,6 +351,19 @@ const routes: [string, RegExp, Handler][] = [
       const category = { ...b, id: seed.id(), position: state.categories.length, is_default: false, resolved_path: '' }
       state.categories.push(category)
       return resolveCategory(category)
+    },
+  ],
+  [
+    'GET',
+    /^categories\/preview$/,
+    (_m, _b, q) => {
+      const name = q.get('name') ?? ''
+      const show = /^(.+?)[ .]S(\d\d)E\d\d/i.exec(name)
+      const movie = /^(.+?)[ .(]+((?:19|20)\d\d)\b/.exec(name)
+      const clean = (s: string) => s.replaceAll('.', ' ')
+      if (show) return { category_id: 3, path: `/tv/${clean(show[1])}/Season ${show[2]}` }
+      if (movie) return { category_id: 2, path: `/movies/${clean(movie[1])} (${movie[2]})` }
+      return { category_id: 1, path: `/downloads/${name}` }
     },
   ],
   [
@@ -410,7 +464,6 @@ const routes: [string, RegExp, Handler][] = [
   ],
 
   ['GET', /^logs$/, () => ({ entries: state.logs })],
-  ['DELETE', /^logs$/, () => void (state.logs = [])],
   ['GET', /^settings$/, () => state.settings],
   [
     'PUT',

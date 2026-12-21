@@ -133,18 +133,16 @@
 </script>
 
 <PageHeader title={t('stats.title')}>
-  {#snippet actions()}
-    <Segmented
-      label={t('stats.range')}
-      bind:value={range}
-      options={[
-        { value: '7', label: t('stats.ranges.7') },
-        { value: '30', label: t('stats.ranges.30') },
-        { value: '90', label: t('stats.ranges.90') },
-        { value: '365', label: t('stats.ranges.365') },
-      ]}
-    />
-  {/snippet}
+  <Segmented
+    label={t('stats.range')}
+    bind:value={range}
+    options={[
+      { value: '7', label: t('stats.ranges.7') },
+      { value: '30', label: t('stats.ranges.30') },
+      { value: '90', label: t('stats.ranges.90') },
+      { value: '365', label: t('stats.ranges.365') },
+    ]}
+  />
 </PageHeader>
 
 {#if error}
@@ -160,7 +158,7 @@
         <div>
           <h2 id="stats-volume" class="sr-only">{t('stats.volume')}</h2>
           <p class="flex items-baseline gap-2">
-            <span class="readout text-[4.5rem] leading-[0.9] font-[350]">{total?.value}</span>
+            <span class="text-[4.5rem] leading-[0.9] font-[350] readout">{total?.value}</span>
             <span class="text-lg font-medium text-fg-muted">{total?.unit}</span>
           </p>
           <p class="mt-2 text-fg-muted">{t(`stats.downloadedIn.${range}`)}</p>
@@ -168,28 +166,28 @@
           <dl class="mt-6 grid grid-cols-2 gap-x-6 gap-y-4">
             <div>
               <dt class="text-small text-fg-muted">{t('stats.files')}</dt>
-              <dd class="num text-2xl">{formatNumber(data.totals.files)}</dd>
+              <dd class="text-2xl">{formatNumber(data.totals.files)}</dd>
             </div>
             <div>
               <dt class="text-small text-fg-muted">{t('stats.packages')}</dt>
-              <dd class="num text-2xl">{formatNumber(data.totals.packages)}</dd>
+              <dd class="text-2xl">{formatNumber(data.totals.packages)}</dd>
             </div>
             <div>
               <dt class="text-small text-fg-muted">{t('stats.avgSpeed')}</dt>
-              <dd class="num text-2xl">
+              <dd class="text-2xl">
                 {data.totals.avg_speed ? formatSpeed(data.totals.avg_speed) : '—'}
               </dd>
             </div>
             <div>
               <dt class="text-small text-fg-muted">{t('stats.peakSpeed')}</dt>
-              <dd class="num text-2xl">
+              <dd class="text-2xl">
                 {data.totals.peak_speed ? formatSpeed(data.totals.peak_speed) : '—'}
               </dd>
             </div>
             {#if data.totals.failed}
               <div>
                 <dt class="text-small text-fg-muted">{t('stats.failed')}</dt>
-                <dd class="num text-2xl text-bad">{formatNumber(data.totals.failed)}</dd>
+                <dd class="text-2xl text-bad">{formatNumber(data.totals.failed)}</dd>
               </div>
             {/if}
           </dl>
@@ -230,8 +228,8 @@
                 {#each columns as column, i (i)}
                   <tr>
                     <td class="px-3 py-1.5">{column.title ?? column.label}</td>
-                    <td class="px-3 py-1.5 text-right num">{formatBytes(column.value)}</td>
-                    <td class="px-3 py-1.5 text-right num text-fg-muted">{column.details[0]}</td>
+                    <td class="px-3 py-1.5 text-right">{formatBytes(column.value)}</td>
+                    <td class="px-3 py-1.5 text-right text-fg-muted">{column.details[0]}</td>
                   </tr>
                 {/each}
               </tbody>
@@ -243,7 +241,7 @@
 
     <div class="grid gap-x-12 gap-y-10 lg:grid-cols-3">
       <section aria-labelledby="stats-hours">
-        <h2 id="stats-hours" class="heading font-semibold">{t('stats.hours')}</h2>
+        <h2 id="stats-hours" class="font-semibold heading">{t('stats.hours')}</h2>
         <p class="mt-0.5 mb-4 text-small text-fg-muted">{t('stats.hoursHint')}</p>
         <ColumnChart
           columns={hourColumns}
@@ -265,7 +263,7 @@
               {#each hourColumns as column (column.label)}
                 <tr>
                   <td class="py-1">{column.title}</td>
-                  <td class="py-1 text-right num">{formatBytes(column.value)}</td>
+                  <td class="py-1 text-right">{formatBytes(column.value)}</td>
                 </tr>
               {/each}
             </tbody>
@@ -274,13 +272,13 @@
       </section>
 
       <section aria-labelledby="stats-hosts">
-        <h2 id="stats-hosts" class="heading font-semibold">{t('stats.hosts')}</h2>
+        <h2 id="stats-hosts" class="font-semibold heading">{t('stats.hosts')}</h2>
         <p class="mt-0.5 mb-4 text-small text-fg-muted">{t('stats.hostsHint')}</p>
         <BarList rows={hostRows} format={bytes} label={t('stats.hosts')} />
       </section>
 
       <section aria-labelledby="stats-providers">
-        <h2 id="stats-providers" class="heading font-semibold">{t('stats.providers')}</h2>
+        <h2 id="stats-providers" class="font-semibold heading">{t('stats.providers')}</h2>
         <p class="mt-0.5 mb-4 text-small text-fg-muted">{t('stats.providersHint')}</p>
         <BarList rows={providerRows} format={bytes} label={t('stats.providers')} />
       </section>

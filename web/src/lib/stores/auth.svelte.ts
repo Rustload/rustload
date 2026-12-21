@@ -34,8 +34,8 @@ class Auth {
     }
   }
 
-  async setup(username: string, password: string): Promise<void> {
-    const { user } = await api.auth.setup(username, password)
+  async setup(username: string, password: string, code?: string): Promise<void> {
+    const { user } = await api.auth.setup(username, password, code)
     this.status = { auth_enabled: true, setup_required: false, user, desktop: this.desktop }
   }
 

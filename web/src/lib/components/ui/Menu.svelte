@@ -2,24 +2,37 @@
   import type { LucideIcon } from '@lucide/svelte'
 
   export type MenuItem =
-    { label: string; icon?: LucideIcon; onselect: () => void; danger?: boolean; disabled?: boolean } | 'separator'
+    | {
+        label: string
+        icon?: LucideIcon
+        onselect: () => void
+        danger?: boolean
+        disabled?: boolean
+        /** Marks the option in force, for menus that choose a value. */
+        checked?: boolean
+      }
+    | 'separator'
 </script>
 
 <script lang="ts">
+  import Check from '@lucide/svelte/icons/check'
   import Ellipsis from '@lucide/svelte/icons/ellipsis'
   import { tick } from 'svelte'
   import { t } from '$lib/i18n/index.svelte'
-  import { iconButtonClass, type ButtonSize } from './styles'
+  import { iconButtonClass } from './styles'
 
   type Props = {
     items: MenuItem[]
     label?: string
     icon?: LucideIcon
-    size?: ButtonSize
     align?: 'start' | 'end'
+    /** Text on the trigger instead of the icon. */
+    text?: string
+    /** Replaces the look of the trigger. */
+    class?: string
   }
 
-  let { items, label, icon: Icon = Ellipsis, size = 'sm', align = 'end' }: Props = $props()
+  let { items, label, icon: Icon = Ellipsis, align = 'end', text, class: className }: Props = $props()
 
   const name = $derived(label ?? t('common.more'))
 
@@ -80,9 +93,13 @@
   aria-expanded={open}
   aria-label={name}
   title={name}
-  class={iconButtonClass('ghost', size, open ? 'bg-sunken text-fg' : '')}
+  class={className ?? iconButtonClass('ghost', 'sm', open ? 'bg-sunken text-fg' : '')}
 >
-  <Icon size={size === 'sm' ? 15 : 17} aria-hidden="true" />
+  {#if text}
+    <span class="truncate">{text}</span>
+  {:else}
+    <Icon size={15} aria-hidden="true" />
+  {/if}
 </button>
 
 <div
@@ -103,6 +120,7 @@
         <button
           type="button"
           role="menuitem"
+          aria-current={item.checked || undefined}
           disabled={item.disabled}
           onclick={() => select(item)}
           class="flex w-full items-center gap-2.5 rounded-chip px-2.5 py-1.5 text-left text-sm
@@ -112,7 +130,8 @@
           {#if item.icon}
             <item.icon size={15} class={item.danger ? '' : 'text-fg-muted'} aria-hidden="true" />
           {/if}
-          {item.label}
+          <span class="flex-1">{item.label}</span>
+          {#if item.checked}<Check size={15} aria-hidden="true" />{/if}
         </button>
       {/if}
     {/each}

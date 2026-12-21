@@ -1,4 +1,5 @@
-import { api, type Account, type Category, type CategoryInput, type Provider } from '$lib/api'
+import { api, type Account, type Category, type CategoryInput, type Plugin, type Provider } from '$lib/api'
+import { t } from '$lib/i18n/index.svelte'
 
 const PLUGIN_NAMES: Record<string, string> = {
   mega: 'MEGA',
@@ -7,6 +8,12 @@ const PLUGIN_NAMES: Record<string, string> = {
   mediafire: 'MediaFire',
   pixeldrain: 'Pixeldrain',
   gofile: 'Gofile',
+  swisstransfer: 'SwissTransfer',
+  kdrive: 'kDrive',
+  pcloud: 'pCloud',
+  archive: 'Internet Archive',
+  github: 'GitHub',
+  nextcloud: 'Nextcloud / ownCloud',
   media: 'yt-dlp',
   'yt-dlp': 'yt-dlp',
 }
@@ -23,7 +30,11 @@ function moved<T>(list: T[], index: number, delta: number): T[] {
 class Categories {
   list = $state<Category[]>([])
   root = $state('')
-  defaultCategory = $derived(this.list.find((c) => c.is_default) ?? null)
+  /** For the menus that choose where a download goes. */
+  options = $derived([
+    { value: null as number | null, label: t('adding.automatic') },
+    ...this.list.map((c) => ({ value: c.id as number | null, label: c.name })),
+  ])
 
   async load(): Promise<void> {
     const { categories, download_root } = await api.categories.list()
@@ -95,5 +106,20 @@ class Accounts {
   }
 }
 
+/** Plugins, read when their page opens: nothing else needs them. */
+class Plugins {
+  list = $state<Plugin[] | null>(null)
+
+  async load(): Promise<void> {
+    this.list = (await api.plugins.list()).plugins
+  }
+
+  /** One was added, changed or failed. */
+  invalidate(): void {
+    if (this.list) void this.load().catch(() => {})
+  }
+}
+
+export const plugins = new Plugins()
 export const categories = new Categories()
 export const accounts = new Accounts()

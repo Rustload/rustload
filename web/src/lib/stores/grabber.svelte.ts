@@ -1,6 +1,5 @@
 import { SvelteMap } from 'svelte/reactivity'
 import { ApiError, api, type LinkInfo } from '$lib/api'
-import { parseLinks } from '$lib/utils/links'
 
 /** Links per `POST /api/links/check` request and requests in flight. */
 const BATCH = 8
@@ -12,18 +11,16 @@ export type CheckState =
   /** The check itself failed (server unreachable…): the link can still be added. */
   | { state: 'failed' }
 
-/** What a page scan found; `stale` when the dialog was reset while the page was being read. */
+/** What a page scan found; `stale` when the list was emptied while the page was being read. */
 export type ScanResult = { stale: true } | { stale: false; found: string[] | null }
 
-/**
- * Live availability checks for the link grabber. Results are cached per URL for the life of the
- * dialog, so editing the pasted text never re-checks links already seen; failed checks are tried
- * again the next time the text changes.
- */
+/** Live availability checks of the links being added. Results are kept per URL until they are added. */
 class Grabber {
   results = new SvelteMap<string, CheckState>()
   /** URLs being scanned for links (web pages). */
   scanning = new SvelteMap<string, true>()
+  /** Called for each link that turns out to be a web page. */
+  onpage: ((url: string) => void) | null = null
 
   #pending: string[] = []
   #inFlight = 0
@@ -37,10 +34,9 @@ class Grabber {
     this.scanning.clear()
   }
 
-  /** Queues every link of `text` that hasn't been checked yet. */
-  check(text: string): void {
-    const { links, magnets } = parseLinks(text)
-    for (const url of [...links, ...magnets]) {
+  /** Queues the links that haven't been checked yet. */
+  check(urls: Iterable<string>): void {
+    for (const url of urls) {
       const known = this.results.get(url)
       if (known && known.state !== 'failed') continue
       this.results.set(url, { state: 'checking' })
@@ -84,7 +80,10 @@ class Grabber {
     const byUrl = new Map(infos.map((info) => [info.url, info]))
     for (const url of urls) {
       const info = byUrl.get(url)
+      // Taken out of the list meanwhile.
+      if (!this.results.has(url)) continue
       this.results.set(url, info ? { state: 'done', info } : { state: 'failed' })
+      if (info?.handler.type === 'page' && info.found === null) this.onpage?.(url)
     }
     this.#inFlight--
     this.#pump()

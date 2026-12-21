@@ -8,4 +8,4 @@
   let { value = $bindable(), class: className = '', ...rest }: Props = $props()
 </script>
 
-<input type="time" bind:value class="{inputClass} num {className}" {...rest} />
+<input type="time" bind:value class="{inputClass} {className}" {...rest} />

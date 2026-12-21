@@ -1,5 +1,8 @@
-/** Public project links shown in Settings › About. */
+import { i18n } from '$lib/i18n/index.svelte'
+
+/** Public project links shown in Settings › System. */
 export const PROJECT_URL = 'https://github.com/rustload/rustload'
 export const ISSUES_URL = `${PROJECT_URL}/issues`
-/** How to install the browser extension, starting with the latest release's download. */
-export const EXTENSION_URL = `${PROJECT_URL}/blob/main/extension/README.md#install`
+/** A page of the documentation (built from docs/, see site/), in the language of the interface. */
+export const docs = (page = '') =>
+  `https://rustload.github.io/rustload/docs/${i18n.locale === 'fr' ? 'fr/' : ''}${page}`

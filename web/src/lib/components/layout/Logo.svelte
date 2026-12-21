@@ -3,11 +3,11 @@
 
   /**
    * The Rustload logo (docs/brand). `size` is the height of the mark in px. `withName` adds the
-   * wordmark at the lockup proportions; `tile` draws the app icon instead (white mark on oxide).
+   * wordmark at the lockup proportions. `mono` draws the mark in the colour of the text, for the coloured rail.
    * Up to 20 px the mark switches to its pixel-aligned small variant.
    */
-  type Props = { size?: number; withName?: boolean; tile?: boolean; class?: string }
-  let { size = 28, withName = false, tile = false, class: className = '' }: Props = $props()
+  type Props = { size?: number; withName?: boolean; mono?: boolean }
+  let { size = 28, withName = false, mono = false }: Props = $props()
 
   // Lockup units: the mark is 1.3 times the wordmark's ascender height, centred on it (its tip lands
   // below the baseline), then a gap of 0.3 of the ascender height.
@@ -21,31 +21,24 @@
   const markTransform = $derived(small ? `scale(${M / 16})` : `scale(${M / 28}) translate(-2 -2)`)
 </script>
 
-{#if tile}
-  <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" class="shrink-0 {className}">
-    <rect width="32" height="32" rx="7" fill="var(--color-oxide)" />
-    <path fill="#fff" transform="translate(6.13 6.13) scale(0.617)" d={MARK} />
-  </svg>
-{:else if withName}
+{#if withName}
   <svg
     width={(size * WIDTH) / M}
     height={size}
     viewBox="0 {TOP} {WIDTH} {M}"
     role="img"
     aria-label="Rustload"
-    class="shrink-0 {className}"
+    class="shrink-0"
   >
-    <path fill="var(--brand)" transform="translate(0 {TOP}) {markTransform}" d={small ? MARK_SMALL : MARK} />
+    <path
+      fill={mono ? 'currentColor' : 'var(--brand)'}
+      transform="translate(0 {TOP}) {markTransform}"
+      d={small ? MARK_SMALL : MARK}
+    />
     <path fill="currentColor" transform="translate({TEXT_X} 0)" d={WORDMARK.d} />
   </svg>
 {:else}
-  <svg
-    width={size}
-    height={size}
-    viewBox={small ? '0 0 16 16' : '2 2 28 28'}
-    aria-hidden="true"
-    class="shrink-0 {className}"
-  >
-    <path fill="var(--brand)" d={small ? MARK_SMALL : MARK} />
+  <svg width={size} height={size} viewBox={small ? '0 0 16 16' : '2 2 28 28'} aria-hidden="true" class="shrink-0">
+    <path fill={mono ? 'currentColor' : 'var(--brand)'} d={small ? MARK_SMALL : MARK} />
   </svg>
 {/if}

@@ -128,7 +128,7 @@ export function formatCalendar(date: Date, style: CalendarStyle): string {
   return dateFormat(CALENDAR[style], `calendar:${style}`).format(date)
 }
 
-export function formatClock(date: Date): string {
+function formatClock(date: Date): string {
   return dateFormat({ hour: '2-digit', minute: '2-digit' }, 'clock').format(date)
 }
 
@@ -158,15 +158,6 @@ export function finishAt(
   const end = new Date(now + etaSeconds * 1000)
   const sameDay = end.toDateString() === new Date(now).toDateString()
   return { time: formatClock(end), day: sameDay ? null : formatCalendar(end, dayStyle) }
-}
-
-/** "done at 14:32", or with the date when it ends on another day. */
-export function formatFinish(etaSeconds: number | null | undefined, now = Date.now()): string | null {
-  const finish = finishAt(etaSeconds, now)
-  if (!finish) return null
-  return finish.day === null
-    ? t('time.doneAt', { time: finish.time })
-    : t('time.doneOn', { date: finish.day, time: finish.time })
 }
 
 export function formatRelative(unixSeconds: number | null | undefined, now = Date.now()): string {
