@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-22
+
 ### Added
 
 - A new interface. Downloads grow out of a column of colour and fill their own row; one list shows
@@ -26,7 +28,7 @@ All notable changes to this project are documented here. The format follows
 - Share links of SwissTransfer, kDrive, pCloud, Nextcloud, ownCloud, the Internet Archive and GitHub
   releases, without an account.
 - A test field in *Settings › Folders* tells where a name would go.
-- A [download page](https://rustload.github.io/rustload/) that picks the right file, and the
+- A [site](https://rustload.github.io/rustload/) that picks the right file for your computer, and the
   [documentation](https://rustload.github.io/rustload/docs/) as a site, with a search,
   in English and French.
 - `RUSTLOAD_ALLOWED_HOSTS` and `RUSTLOAD_TRUSTED_PROXIES`, see
@@ -154,6 +156,7 @@ First public version.
 - Ready-to-run binaries for Linux (static, x86-64 and ARM64), Windows and macOS, published with
   their checksums and a build provenance attestation.
 
-[Unreleased]: https://github.com/rustload/rustload/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/rustload/rustload/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/rustload/rustload/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/rustload/rustload/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/rustload/rustload/releases/tag/v1.0.0
