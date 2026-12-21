@@ -15,8 +15,8 @@ import {
   saveSettings,
 } from '../lib/settings.js'
 
-/** The desktop app's section of the README, for "the app isn't running". */
-const APP_URL = 'https://github.com/rustload/rustload#desktop-app'
+/** Where the desktop app is, for "the app isn't running". */
+const APP_URL = 'https://rustload.github.io/rustload/'
 
 /** Settings as last saved. */
 let saved = null
