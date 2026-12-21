@@ -150,13 +150,6 @@ fn account_status(user: &Value, now: i64) -> AccountStatus {
     }
 }
 
-fn link_info(file: &Value) -> LinkInfo {
-    LinkInfo {
-        filename: file["name"].as_str().map(str::to_owned),
-        size: lenient_i64(&file["size"]).and_then(|s| u64::try_from(s).ok()),
-    }
-}
-
 /// `hash` of `/file/info` is the MD5 of the file.
 fn file_hash(file: &Value) -> Option<FileHash> {
     file["hash"].as_str().and_then(|hash| FileHash::new(HashAlgo::Md5, hash))
@@ -200,7 +193,7 @@ impl DebridService for Rapidgator {
             .to_owned();
         // Name, size and hash are a convenience: the download works without them.
         let (info, hash) = match self.call("/file/info", &params).await {
-            Ok(data) => (link_info(&data["file"]), file_hash(&data["file"])),
+            Ok(data) => (LinkInfo::from_file(&data["file"]), file_hash(&data["file"])),
             Err(error) => {
                 tracing::debug!("Rapidgator file info unavailable: {error}");
                 (LinkInfo { filename: None, size: None }, None)
@@ -212,7 +205,7 @@ impl DebridService for Rapidgator {
     async fn link_info(&self, link: &str) -> Result<Option<LinkInfo>, DebridError> {
         let Some(file_id) = file_id(link) else { return Ok(None) };
         let data = self.call("/file/info", &[("file_id", &file_id)]).await?;
-        Ok(Some(link_info(&data["file"])))
+        Ok(Some(LinkInfo::from_file(&data["file"])))
     }
 
     fn take_updated_credentials(&self) -> Option<String> {
@@ -318,7 +311,7 @@ mod tests {
             "hash": "097aa1113bf9c60994c2425c7547b760",
             "size": 597304
         });
-        let info = link_info(&file);
+        let info = LinkInfo::from_file(&file);
         assert_eq!(info.filename.as_deref(), Some("test-setup.exe"));
         assert_eq!(info.size, Some(597_304));
         assert_eq!(file_hash(&file).unwrap().to_string(), "md5:097aa1113bf9c60994c2425c7547b760");

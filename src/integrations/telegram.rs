@@ -366,7 +366,7 @@ fn refusal(chat: i64) -> String {
         "{} `{}` {}",
         escape("This chat is not allowed. Add"),
         escape_code(&chat.to_string()),
-        escape("to the allowed chats in Rustload → Settings → Integrations.")
+        escape("to the allowed chats in Rustload → Settings → Connections.")
     )
 }
 
@@ -617,7 +617,7 @@ mod tests {
         assert_eq!(escape_code(r"a`b\c-d.e"), r"a\`b\\c-d.e");
         assert_eq!(
             refusal(-1001234),
-            r"This chat is not allowed\. Add `-1001234` to the allowed chats in Rustload → Settings → Integrations\."
+            r"This chat is not allowed\. Add `-1001234` to the allowed chats in Rustload → Settings → Connections\."
         );
     }
 
@@ -703,20 +703,13 @@ mod tests {
 
     #[tokio::test]
     async fn answers_messages_through_the_bot_api() {
-        let _ = rustls::crypto::ring::default_provider().install_default();
         let dir = tempfile::tempdir().unwrap();
-        let db = db::open(&dir.path().join("rustload.db")).await.unwrap();
-        let settings = Arc::new(crate::settings::SettingsStore::load(db.clone()).await.unwrap());
-        settings.modify(|s| s.telegram_bot.allowed_chats = vec!["42".into()]).await.unwrap();
-        let config = Arc::new(crate::config::Config::for_tests(dir.path()));
-        let events = Arc::new(crate::events::EventBus::new());
-        let engine = Engine::new(db.clone(), config, settings, events, CancellationToken::new()).await.unwrap();
+        let engine = crate::testing::engine(dir.path()).await;
+        engine.settings.modify(|s| s.telegram_bot.allowed_chats = vec!["42".into()]).await.unwrap();
 
         let api = Arc::new(FakeApi::default());
         let app = axum::Router::new().fallback(fake_api).with_state(api.clone());
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = listener.local_addr().unwrap();
-        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let address = crate::testing::spawn(app).await;
 
         let bot = Bot { http: reqwest::Client::new(), api: format!("http://{address}"), token: "1:abc".into() };
         let stop = CancellationToken::new();
@@ -747,10 +740,10 @@ mod tests {
             sent,
             [(99, refusal(99)), (42, r"Added 2 file\(s\) to “a”".to_owned()), (42, r"1\. a — queued".to_owned()),]
         );
-        let queue = db::packages::list_queue(&db).await.unwrap();
+        let queue = db::packages::list_queue(&engine.db).await.unwrap();
         assert_eq!(queue.len(), 1);
-        assert_eq!(db::downloads::count_by_package(&db, queue[0].id).await.unwrap(), 2);
-        db.close().await;
+        assert_eq!(db::downloads::count_by_package(&engine.db, queue[0].id).await.unwrap(), 2);
+        engine.db.close().await;
     }
 
     #[test]

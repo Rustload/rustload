@@ -8,10 +8,14 @@
 mod alldebrid;
 mod api_key;
 mod debridlink;
+mod deepbrid;
+mod highway;
 mod keep2share;
 mod manager;
+mod megadebrid;
 mod onefichier;
 mod premiumize;
+mod putio;
 mod rapidgator;
 mod realdebrid;
 mod session;
@@ -69,6 +73,10 @@ pub fn providers() -> Vec<ProviderInfo> {
         premiumize::INFO,
         debridlink::INFO,
         torbox::INFO,
+        megadebrid::INFO,
+        deepbrid::INFO,
+        highway::INFO,
+        putio::INFO,
         onefichier::INFO,
         rapidgator::INFO,
     ];
@@ -88,6 +96,10 @@ pub fn build(provider: &str, credentials: &str, http: reqwest::Client) -> Result
         premiumize::ID => Box::new(premiumize::Premiumize::from_credentials(credentials, http)?),
         debridlink::ID => Box::new(debridlink::DebridLink::from_credentials(credentials, http)?),
         torbox::ID => Box::new(torbox::TorBox::from_credentials(credentials, http)?),
+        megadebrid::ID => Box::new(megadebrid::MegaDebrid::from_credentials(credentials, http)?),
+        deepbrid::ID => Box::new(deepbrid::Deepbrid::from_credentials(credentials, http)?),
+        highway::ID => Box::new(highway::HighWay::from_credentials(credentials, http)?),
+        putio::ID => Box::new(putio::PutIo::from_credentials(credentials, http)?),
         onefichier::ID => Box::new(onefichier::OneFichier::from_credentials(credentials, http)?),
         rapidgator::ID => Box::new(rapidgator::Rapidgator::from_credentials(credentials, http)?),
         other => match keep2share::project(other) {
@@ -267,6 +279,16 @@ pub struct LinkInfo {
     pub size: Option<u64>,
 }
 
+impl LinkInfo {
+    /// From a file described by its `name` and `size`.
+    fn from_file(file: &serde_json::Value) -> Self {
+        Self {
+            filename: file["name"].as_str().map(str::to_owned),
+            size: lenient_i64(&file["size"]).and_then(|size| u64::try_from(size).ok()),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransferState {
     Queued,
@@ -399,6 +421,12 @@ pub(crate) fn temporary_status(status: u16) -> bool {
 /// `Temporary` error for an HTTP status worth trying again later, `None` for other statuses.
 pub(crate) fn http_failure(name: &str, status: impl Into<u16> + Display + Copy) -> Option<DebridError> {
     temporary_status(status.into()).then(|| DebridError::Temporary(format!("{name} answered HTTP {status}")))
+}
+
+/// The error of an answer that cannot be read.
+pub(crate) fn unreadable(name: &str, status: impl Into<u16> + Display + Copy) -> DebridError {
+    http_failure(name, status)
+        .unwrap_or_else(|| DebridError::Other(format!("unexpected {name} response (HTTP {status})")))
 }
 
 /// Integer sent either as a JSON number or as a string (some APIs mix both).

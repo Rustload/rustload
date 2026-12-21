@@ -5,8 +5,7 @@ use axum::{
     extract::{Multipart, Path, Query, State},
     http::StatusCode,
 };
-use serde::Deserialize;
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
 
 use super::{AppState, Ids, views};
 use crate::{
@@ -35,10 +34,16 @@ impl From<IntakeError> for ApiError {
     }
 }
 
-pub async fn list(State(state): State<AppState>) -> ApiResult<Json<Value>> {
+/// Serialised directly: a `serde_json::Value` of a long queue takes hundreds of megabytes.
+#[derive(Serialize)]
+pub struct PackageList {
+    packages: Vec<views::PackageView>,
+}
+
+pub async fn list(State(state): State<AppState>) -> ApiResult<Json<PackageList>> {
     let rows = db::packages::list_queue(state.db()).await?;
     let packages = views::package_views(&state.engine, state.db(), rows).await?;
-    Ok(Json(json!({ "packages": packages })))
+    Ok(Json(PackageList { packages }))
 }
 
 #[derive(Deserialize)]
@@ -48,7 +53,7 @@ pub struct AddRequest {
     options: AddOptions,
 }
 
-pub async fn add(State(state): State<AppState>, Json(body): Json<AddRequest>) -> ApiResult<Json<Value>> {
+pub async fn add(State(state): State<AppState>, Json(body): Json<AddRequest>) -> ApiResult<Json<PackageList>> {
     validate_add(&state, &body, "").await?;
     let ids = intake::add_text(&state.engine, &body.links, &body.options).await?;
     packages_response(&state, &ids).await
@@ -64,7 +69,7 @@ pub struct BatchRequest {
 
 /// Adds several packages at once (link grabber, browser extension). Every request is validated
 /// before the first package is created.
-pub async fn add_batch(State(state): State<AppState>, Json(body): Json<BatchRequest>) -> ApiResult<Json<Value>> {
+pub async fn add_batch(State(state): State<AppState>, Json(body): Json<BatchRequest>) -> ApiResult<Json<PackageList>> {
     if body.packages.is_empty() || body.packages.len() > MAX_BATCH {
         return Err(ApiError::bad_request("INVALID_BATCH", format!("send between 1 and {MAX_BATCH} packages")));
     }
@@ -98,7 +103,7 @@ async fn validate_add(state: &AppState, request: &AddRequest, context: &str) -> 
 }
 
 /// Multipart: one or more `file` parts (.torrent) and an optional `options` part (JSON).
-pub async fn add_torrent(State(state): State<AppState>, mut multipart: Multipart) -> ApiResult<Json<Value>> {
+pub async fn add_torrent(State(state): State<AppState>, mut multipart: Multipart) -> ApiResult<Json<PackageList>> {
     let mut options = AddOptions::default();
     let mut torrents = Vec::new();
     while let Some(field) =
@@ -128,14 +133,14 @@ pub async fn add_torrent(State(state): State<AppState>, mut multipart: Multipart
     packages_response(&state, &ids).await
 }
 
-pub(super) async fn packages_response(state: &AppState, ids: &[i64]) -> ApiResult<Json<Value>> {
+pub(super) async fn packages_response(state: &AppState, ids: &[i64]) -> ApiResult<Json<PackageList>> {
     let mut packages = Vec::new();
     for id in ids {
         if let Some(view) = views::package_by_id(&state.engine, *id).await? {
             packages.push(view);
         }
     }
-    Ok(Json(json!({ "packages": packages })))
+    Ok(Json(PackageList { packages }))
 }
 
 async fn package_response(state: &AppState, id: i64) -> ApiResult<Json<views::PackageView>> {

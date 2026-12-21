@@ -21,7 +21,7 @@ use std::{
 
 use futures_util::{StreamExt, stream::FuturesUnordered};
 use reqwest::{
-    StatusCode,
+    StatusCode, Url,
     header::{self, HeaderMap, HeaderValue},
 };
 use serde::{Deserialize, Serialize};
@@ -29,7 +29,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::{limiter::RateLimiter, live::LiveDownload, naming};
 use crate::{
-    fetch::{DownloadClient, FetchError, Reach},
+    fetch::{DownloadClient, FetchError, Reach, keep_credentials_home, root_cause},
     hosters::Decryptor,
 };
 
@@ -57,10 +57,11 @@ pub enum TransferError {
 
 impl TransferError {
     fn from_status(status: StatusCode) -> Self {
-        match status.as_u16() {
-            401 | 403 => Self::Forbidden(status.as_u16()),
+        let status = status.as_u16();
+        match status {
+            401 | 403 => Self::Forbidden(status),
             404 | 410 => Self::Fatal(format!("file not found on the server (HTTP {status})")),
-            429 | 503 => Self::Busy(status.as_u16()),
+            429 | 503 => Self::Busy(status),
             408 | 425 | 500..=599 => Self::Transient(format!("server error (HTTP {status})")),
             _ => Self::Fatal(format!("unexpected server response (HTTP {status})")),
         }
@@ -78,23 +79,20 @@ impl TransferError {
     }
 
     fn disk(error: io::Error) -> Self {
-        Self::Fatal(format!("disk error: {error}"))
+        match error.kind() {
+            // Space comes back when files are moved or deleted: tried again like a network error.
+            io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => Self::Transient(format!("disk full: {error}")),
+            _ => Self::Fatal(format!("disk error: {error}")),
+        }
     }
-}
-
-fn root_cause(error: &(dyn std::error::Error + 'static)) -> String {
-    let mut current = error;
-    while let Some(source) = current.source() {
-        current = source;
-    }
-    current.to_string()
 }
 
 /// What the first response told us about the file.
 pub struct Probe {
     pub final_url: String,
-    /// What requests to `final_url` may reach.
+    /// What requests to `final_url` may reach, and the headers they carry.
     reach: Reach,
+    headers: HeaderMap,
     pub size: Option<u64>,
     pub ranges: bool,
     pub filename: Option<String>,
@@ -106,7 +104,6 @@ pub struct Probe {
 
 pub struct Connection<'a> {
     pub client: &'a DownloadClient,
-    pub headers: &'a HeaderMap,
     pub read_timeout: Duration,
 }
 
@@ -115,11 +112,12 @@ impl Connection<'_> {
     async fn send(
         &self,
         url: &str,
+        headers: &HeaderMap,
         reach: Reach,
         range: Option<(u64, Option<u64>)>,
         if_range: Option<&str>,
     ) -> Result<(reqwest::Response, Reach), TransferError> {
-        let mut headers = self.headers.clone();
+        let mut headers = headers.clone();
         if let Some((start, end)) = range {
             let value = match end {
                 Some(end) => format!("bytes={start}-{}", end - 1),
@@ -139,11 +137,12 @@ impl Connection<'_> {
     async fn get(
         &self,
         url: &str,
+        headers: &HeaderMap,
         reach: Reach,
         range: Option<(u64, Option<u64>)>,
         if_range: Option<&str>,
     ) -> Result<(reqwest::Response, Reach), TransferError> {
-        let (response, reach) = self.send(url, reach, range, if_range).await?;
+        let (response, reach) = self.send(url, headers, reach, range, if_range).await?;
         let status = response.status();
         if !status.is_success() {
             return Err(TransferError::from_status(status));
@@ -151,43 +150,49 @@ impl Connection<'_> {
         Ok((response, reach))
     }
 
-    pub async fn probe(&self, url: &str) -> Result<Probe, TransferError> {
-        let (response, reach) = self.send(url, Reach::Any, Some((0, None)), None).await?;
-        let (response, reach) = match response.status() {
+    /// Asks for the file at `url`. Redirects may lead anywhere `reach` allows.
+    pub async fn probe(&self, url: &str, headers: &HeaderMap, reach: Reach) -> Result<Probe, TransferError> {
+        let (response, final_reach) = self.send(url, headers, reach, Some((0, None)), None).await?;
+        let (response, final_reach) = match response.status() {
             // Empty files cannot satisfy `bytes=0-`: ask for the whole (empty) body instead.
-            StatusCode::RANGE_NOT_SATISFIABLE => self.get(url, Reach::Any, None, None).await?,
+            StatusCode::RANGE_NOT_SATISFIABLE => self.get(url, headers, reach, None, None).await?,
             status if !status.is_success() => return Err(TransferError::from_status(status)),
-            _ => (response, reach),
+            _ => (response, final_reach),
         };
-        Ok(Probe::from_response(response, reach))
+        let mut headers = headers.clone();
+        if let Ok(asked) = Url::parse(url) {
+            keep_credentials_home(&mut headers, &asked, response.url());
+        }
+        Ok(Probe { headers, ..Probe::from_response(response, final_reach) })
     }
 }
 
 impl Probe {
     /// What the headers of a successful response tell about the file.
     pub fn from_response(response: reqwest::Response, reach: Reach) -> Self {
-        let headers = response.headers();
+        let answer = response.headers();
         let partial = response.status() == StatusCode::PARTIAL_CONTENT;
         let size = if partial {
-            headers.get(header::CONTENT_RANGE).and_then(parse_content_range_total)
+            answer.get(header::CONTENT_RANGE).and_then(parse_content_range_total)
         } else {
             response.content_length()
         };
-        let validator = headers
+        let validator = answer
             .get(header::ETAG)
             .and_then(|v| v.to_str().ok())
             .filter(|etag| !etag.starts_with("W/"))
-            .or_else(|| headers.get(header::LAST_MODIFIED).and_then(|v| v.to_str().ok()))
+            .or_else(|| answer.get(header::LAST_MODIFIED).and_then(|v| v.to_str().ok()))
             .map(str::to_owned);
         Self {
             final_url: response.url().to_string(),
             reach,
+            headers: HeaderMap::new(),
             size,
             ranges: partial && size.is_some(),
-            filename: headers
+            filename: answer
                 .get(header::CONTENT_DISPOSITION)
                 .and_then(|v| naming::from_content_disposition(v.as_bytes())),
-            content_type: headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).map(str::to_owned),
+            content_type: answer.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).map(str::to_owned),
             validator,
             response: Some(response),
         }
@@ -341,6 +346,7 @@ pub struct Transfer {
     validator: Option<String>,
     url: String,
     reach: Reach,
+    headers: HeaderMap,
     first_response: Mutex<Option<reqwest::Response>>,
     /// Connections currently receiving data.
     streaming: AtomicU32,
@@ -416,6 +422,7 @@ impl Transfer {
                 validator: probe.validator,
                 url: probe.final_url,
                 reach: probe.reach,
+                headers: probe.headers,
                 first_response: Mutex::new(probe.response),
                 streaming: AtomicU32::new(0),
                 busy_at: AtomicU32::new(u32::MAX),
@@ -608,7 +615,8 @@ impl Transfer {
     ) -> Result<reqwest::Response, TransferError> {
         // With If-Range, a server whose file changed answers 200 with the new file.
         let range = Some((pos, Some(end)));
-        let (response, _) = options.connection.get(&self.url, self.reach, range, self.validator.as_deref()).await?;
+        let (response, _) =
+            options.connection.get(&self.url, &self.headers, self.reach, range, self.validator.as_deref()).await?;
         let content_range = response.headers().get(header::CONTENT_RANGE);
         let start = content_range.and_then(parse_content_range_start);
         let total = content_range.and_then(parse_content_range_total);

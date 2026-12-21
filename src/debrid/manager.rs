@@ -153,6 +153,23 @@ impl DebridManager {
         self.accounts.read().await.iter().find(|a| a.id == id).cloned()
     }
 
+    /// Adds an account of `service`, for magnets.
+    #[cfg(test)]
+    pub async fn add_for_tests(&self, service: Arc<dyn DebridService>) -> i64 {
+        let info = service.info();
+        let id = db::accounts::insert(&self.db, info.id, info.name, "{}", true).await.unwrap();
+        self.accounts.write().await.push(AccountHandle {
+            id,
+            label: info.name.into(),
+            provider: info.id,
+            magnets: true,
+            kind: info.kind,
+            service,
+            db: self.db.clone(),
+        });
+        id
+    }
+
     /// First enabled account able to process magnets and torrents.
     pub async fn magnet_account(&self) -> Option<AccountHandle> {
         self.accounts.read().await.iter().find(|a| a.magnets).cloned()
@@ -260,7 +277,11 @@ impl DebridManager {
 
     /// Refreshes the stored premium status of an account (enabled or not).
     pub async fn check(&self, row: &AccountRow) -> Result<(), DebridError> {
-        let handle = self.handle(row)?;
+        // The one in use when there is one: some services only allow one session at a time.
+        let handle = match self.get(row.id).await {
+            Some(handle) => handle,
+            None => self.handle(row)?,
+        };
         let result = handle.account_status().await;
         let recorded = match &result {
             Ok(status) => db::accounts::record_check(&self.db, row.id, Ok(status)).await,
@@ -350,7 +371,7 @@ mod tests {
     async fn prefers_the_hosts_own_premium_account() {
         let dir = tempfile::tempdir().unwrap();
         let db = db::open(&dir.path().join("rustload.db")).await.unwrap();
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        crate::testing::install_tls();
         let manager = DebridManager::new(db.clone(), reqwest::Client::new()).await.unwrap();
         // In the account list: the debrid service first, then the 1fichier account.
         let debrid = db::accounts::insert(&db, "alldebrid", "AllDebrid", "{}", true).await.unwrap();

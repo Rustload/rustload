@@ -1,6 +1,7 @@
 //! The download engine: owns the queue, starts work when slots are free, and exposes the
 //! commands used by the API (pause, resume, retry, delete...).
 
+pub mod arr;
 mod checker;
 mod disk_guard;
 pub mod grabber;
@@ -14,11 +15,13 @@ mod magnet;
 pub mod media;
 pub mod naming;
 mod postprocess;
+pub mod release;
 mod remote;
 mod resolve;
 mod speed_rules;
 pub mod storage;
 mod task;
+mod torrent;
 pub mod transfer;
 #[cfg(test)]
 mod transfer_tests;
@@ -48,6 +51,7 @@ use crate::{
     hosters::Hosters,
     integrations::notify::Notifier,
     models::{DownloadRow, DownloadStatus, PackageRow, PackageStatus, Stage},
+    plugins::Plugins,
     settings::{Settings, SettingsStore},
     stats::{Snapshot, StatsRecorder},
     util::log_name,
@@ -87,6 +91,7 @@ pub struct Engine {
     pub limiter: RateLimiter,
     pub extractor: Extractor,
     pub hosters: Hosters,
+    pub plugins: Arc<Plugins>,
     pub notifier: Notifier,
     pub stats: StatsRecorder,
     /// yt-dlp and ffmpeg (media sites).
@@ -130,12 +135,23 @@ impl Engine {
         let debrid = Arc::new(DebridManager::new(db.clone(), api_http.clone()).await?);
         let paused = db::kv_get(&db, QUEUE_PAUSED_KEY).await?.as_deref() == Some("true");
         let notifier = Notifier::new(api_http.clone());
+        let hosters = Hosters::default();
+        let plugins = Plugins::load(
+            db.clone(),
+            &config.config_dir,
+            settings.clone(),
+            events.clone(),
+            shutdown.clone(),
+            hosters.added.clone(),
+        )
+        .await?;
 
         Ok(Arc::new(Self {
             limiter: RateLimiter::new(current.speed_limit_at(chrono::Local::now().naive_local()).0),
             download_http: RwLock::new(DownloadClient::new(&current)?),
             extractor: Extractor::detect(config.config_dir.join("bin")),
-            hosters: Hosters::default(),
+            hosters,
+            plugins,
             media: crate::media::MediaTools::new(config.config_dir.clone(), USER_AGENT)?,
             live: LiveRegistry::default(),
             started_at: Instant::now(),
@@ -340,9 +356,12 @@ impl Engine {
             }
             was_busy = busy;
 
+            let speed_rule_active = self.refresh_speed_limit(&self.settings.get());
+            if !self.events.is_watched() {
+                continue;
+            }
             let queue = db::downloads::queue_remaining_bytes(&self.db).await.unwrap_or((0, 0));
             let snapshot = Snapshot::of(&self, &downloads, queue);
-            let speed_rule_active = self.refresh_speed_limit(&self.settings.get());
             self.events.emit(
                 "stats",
                 serde_json::json!({
@@ -581,7 +600,7 @@ impl Engine {
             db::packages::delete(&self.db, package.id).await?;
         } else {
             // Removing the last pending file may complete the package.
-            lifecycle::on_file_settled(self, download.package_id, lifecycle::Settled::Other).await?;
+            lifecycle::on_file_settled(self, download.package_id, lifecycle::Settled::Removed).await?;
         }
         self.events.queue_changed();
         self.wake();

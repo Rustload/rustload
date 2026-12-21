@@ -38,7 +38,7 @@ const MIN_PASSWORD_LEN: usize = 8;
 const MAX_FAILURES: u32 = 20;
 const FAILURE_WINDOW: Duration = Duration::from_secs(15 * 60);
 /// Slows down guessing without blocking legitimate users for long.
-const FAILURE_DELAY: Duration = Duration::from_secs(1);
+pub(super) const FAILURE_DELAY: Duration = Duration::from_secs(1);
 
 /// Each Argon2 run takes 19 MiB and a CPU core: more of them wait for their turn.
 static HASHING: Semaphore = Semaphore::const_new(2);
@@ -50,9 +50,14 @@ const UNKNOWN_USER_HASH: &str =
 /// How long the desktop app's login addresses stay valid.
 const HANDOFF_TTL: Duration = Duration::from_secs(60);
 
+/// Attempts per client address since the start of their window, cleared by a success.
+#[derive(Default)]
+pub struct Attempts(Mutex<HashMap<IpAddr, (u32, Instant)>>);
+
 pub struct AuthState {
-    /// Attempts per client address since the start of their window, cleared by a success.
-    failures: Mutex<HashMap<IpAddr, (u32, Instant)>>,
+    logins: Attempts,
+    /// Of Sonarr and the like, apart: an outdated key they keep trying must not lock the user out.
+    pub(super) apps: Attempts,
     /// Asked to create the first account from outside the local network.
     setup_code: String,
     /// SHA-256 of the single-use codes issued to the desktop app, with their creation time.
@@ -61,7 +66,12 @@ pub struct AuthState {
 
 impl Default for AuthState {
     fn default() -> Self {
-        Self { failures: Mutex::default(), setup_code: new_setup_code(), handoffs: Mutex::default() }
+        Self {
+            logins: Attempts::default(),
+            apps: Attempts::default(),
+            setup_code: new_setup_code(),
+            handoffs: Mutex::default(),
+        }
     }
 }
 
@@ -97,11 +107,13 @@ impl AuthState {
         handoffs.retain(|(issued, _)| !constant_time_eq(issued.as_bytes(), hash.as_bytes()));
         handoffs.len() < before
     }
+}
 
+impl Attempts {
     /// Counts an attempt of `ip` before it is checked: requests sent in parallel would otherwise
     /// all pass while none has failed yet. A success clears the count (see [`Self::clear`]).
-    fn reserve(&self, ip: IpAddr) -> ApiResult<()> {
-        let mut failures = self.failures.lock().expect("poisoned");
+    pub(super) fn reserve(&self, ip: IpAddr) -> ApiResult<()> {
+        let mut failures = self.0.lock().expect("poisoned");
         if failures.len() > 1024 {
             failures.retain(|_, (_, since)| since.elapsed() < FAILURE_WINDOW);
         }
@@ -120,8 +132,8 @@ impl AuthState {
         Ok(())
     }
 
-    fn clear(&self, ip: IpAddr) {
-        self.failures.lock().expect("poisoned").remove(&ip);
+    pub(super) fn clear(&self, ip: IpAddr) {
+        self.0.lock().expect("poisoned").remove(&ip);
     }
 }
 
@@ -159,8 +171,8 @@ const SESSION_ONLY: [&str; 10] = [
     "/api/extraction/",
 ];
 /// Endpoints the API key can only read: categories say where files are written, and a file in the
-/// wrong place can be run.
-const SESSION_ONLY_WRITES: [&str; 1] = ["/api/categories"];
+/// wrong place can be run; plugins are code that sees links and settings.
+const SESSION_ONLY_WRITES: [&str; 2] = ["/api/categories", "/api/plugins"];
 /// Header the web interface adds to every request. Other sites cannot set it without a CORS
 /// preflight, which is never granted: requests without it are refused (CSRF protection).
 const CSRF_HEADER: &str = "x-rustload-request";
@@ -331,9 +343,9 @@ async fn check_setup_code(state: &AppState, ip: IpAddr, code: Option<&str>) -> A
     let Some(code) = code.map(str::trim).filter(|code| !code.is_empty()) else {
         return refused("enter the setup code printed in Rustload's log");
     };
-    state.auth.reserve(ip)?;
+    state.auth.logins.reserve(ip)?;
     if state.auth.is_setup_code(code) {
-        state.auth.clear(ip);
+        state.auth.logins.clear(ip);
         return Ok(());
     }
     tracing::warn!("wrong setup code from {ip}");
@@ -348,13 +360,13 @@ pub async fn login(
     Json(body): Json<Credentials>,
 ) -> ApiResult<Response> {
     let ip = client.ip;
-    state.auth.reserve(ip)?;
+    state.auth.logins.reserve(ip)?;
     let user = db::users::find_by_name(state.db(), body.username.trim()).await?;
     let hash = user.as_ref().map_or(UNKNOWN_USER_HASH, |user| user.password_hash.as_str()).to_owned();
     let valid = verify_password(body.password, hash).await;
     match user {
         Some(user) if valid => {
-            state.auth.clear(ip);
+            state.auth.logins.clear(ip);
             tracing::info!("`{}` logged in from {ip}", log_name(&user.username));
             open_session(&state, jar, user.id, &user.username, body.remember).await
         }

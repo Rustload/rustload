@@ -11,8 +11,9 @@ use serde_json::{Value, json};
 
 use super::{
     AccountStatus, AuthKind, DebridError, DebridService, HostMatcher, LinkInfo, ProviderInfo, ProviderKind, Unlocked,
-    http_failure, lenient_i64,
+    lenient_i64,
     session::{CallError, Session},
+    unreadable,
 };
 use crate::{
     checksum::{FileHash, HashAlgo},
@@ -93,10 +94,7 @@ impl Keep2Share {
         let name = self.project.info.name;
         match read_json::<Value>(response).await {
             Ok(body) => parse_response(body),
-            Err(_) => Err(CallError::Failed(
-                http_failure(name, status)
-                    .unwrap_or_else(|| DebridError::Other(format!("unexpected {name} response (HTTP {status})"))),
-            )),
+            Err(_) => Err(CallError::Failed(unreadable(name, status))),
         }
     }
 
@@ -197,13 +195,6 @@ fn account_status(data: &Value, username: String, now: i64) -> AccountStatus {
     }
 }
 
-fn link_info(file: &Value) -> LinkInfo {
-    LinkInfo {
-        filename: file["name"].as_str().map(str::to_owned),
-        size: lenient_i64(&file["size"]).and_then(|s| u64::try_from(s).ok()),
-    }
-}
-
 /// The MD5 is only published to the owner of the file.
 fn file_hash(file: &Value) -> Option<FileHash> {
     file["md5"].as_str().and_then(|hash| FileHash::new(HashAlgo::Md5, hash))
@@ -233,7 +224,7 @@ impl DebridService for Keep2Share {
             .to_owned();
         // Name, size and hash are a convenience: the download works without them.
         let (info, hash) = match self.file_info(&file_id).await {
-            Ok(file) => (link_info(&file), file_hash(&file)),
+            Ok(file) => (LinkInfo::from_file(&file), file_hash(&file)),
             Err(error) => {
                 tracing::debug!("{} file info unavailable: {error}", self.project.info.name);
                 (LinkInfo { filename: None, size: None }, None)
@@ -244,7 +235,7 @@ impl DebridService for Keep2Share {
 
     async fn link_info(&self, link: &str) -> Result<Option<LinkInfo>, DebridError> {
         let Some(file_id) = file_id(link) else { return Ok(None) };
-        Ok(Some(link_info(&self.file_info(&file_id).await?)))
+        Ok(Some(LinkInfo::from_file(&self.file_info(&file_id).await?)))
     }
 
     fn take_updated_credentials(&self) -> Option<String> {
@@ -334,7 +325,7 @@ mod tests {
             "is_available": true, "is_folder": false, "md5": "6661db843941f4b406e590c21caa9ca1",
             "name": "Super video.mp4", "size": 479_125_093 }] });
         let data = parse_response(body).ok().unwrap();
-        let info = link_info(&data["files"][0]);
+        let info = LinkInfo::from_file(&data["files"][0]);
         assert_eq!(info.filename.as_deref(), Some("Super video.mp4"));
         assert_eq!(info.size, Some(479_125_093));
         assert_eq!(file_hash(&data["files"][0]).unwrap().to_string(), "md5:6661db843941f4b406e590c21caa9ca1");

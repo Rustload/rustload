@@ -28,7 +28,7 @@ use crate::{
         Engine,
         intake::{self, AddOptions, Source},
         remote_torrent_path,
-        storage::{config_folder_error, folder_path, in_config_dir, rule},
+        storage::{check_rules, config_folder_error, folder_path, in_config_dir},
     },
     media::MediaOptions,
     models::{AccountRow, CategoryRow, SourceKind, Stage},
@@ -72,6 +72,25 @@ pub struct BackupCategory {
     /// Rule (regular expression), empty for none.
     #[serde(default)]
     pub pattern: String,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub layout: String,
+}
+
+impl BackupCategory {
+    /// Which one is the default is settled once all are restored.
+    fn input(&self) -> CategoryInput {
+        CategoryInput {
+            name: self.name.trim().to_owned(),
+            path: self.path.trim().to_owned(),
+            extensions: normalize_extensions(&self.extensions),
+            is_default: false,
+            pattern: self.pattern.trim().to_owned(),
+            kind: self.kind.clone(),
+            layout: self.layout.trim().to_owned(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -219,6 +238,8 @@ pub async fn export(db: &Db, settings: &Settings, config_dir: &Path) -> anyhow::
                 path: c.path,
                 is_default: c.is_default,
                 pattern: c.pattern,
+                kind: c.kind,
+                layout: c.layout,
             })
             .collect(),
         accounts: accounts
@@ -251,10 +272,9 @@ pub fn parse(data: &[u8]) -> Result<Backup, BackupError> {
     if backup.categories.iter().any(|c| c.name.trim().is_empty()) {
         return Err(BackupError::Invalid("every category needs a name".into()));
     }
-    if let Some(category) =
-        backup.categories.iter().find(|c| !c.pattern.trim().is_empty() && rule(c.pattern.trim()).is_err())
-    {
-        return Err(BackupError::Invalid(format!("the rule of the category {} is invalid", category.name.trim())));
+    for category in &backup.categories {
+        check_rules(&category.input())
+            .map_err(|error| BackupError::Invalid(format!("category {}: {}", category.name.trim(), error.message)))?;
     }
     Ok(backup)
 }
@@ -359,19 +379,13 @@ async fn apply_configuration(store: &SettingsStore, backup: &Backup, config: &Co
     let plan = plan_categories(&current, &categories);
     let mut saved = Vec::with_capacity(plan.items.len());
     for (position, item) in plan.items.iter().enumerate() {
-        let input = CategoryInput {
-            name: item.name.clone(),
-            path: item.path.clone(),
-            extensions: item.extensions.clone(),
-            is_default: false,
-            pattern: item.pattern.clone(),
-        };
+        let input = &item.input;
         saved.push(match item.existing {
             Some(id) => {
-                db::categories::update_in(conn, id, &input).await?;
+                db::categories::update_in(conn, id, input).await?;
                 id
             }
-            None => db::categories::insert_at(conn, &input, position as i64).await?,
+            None => db::categories::insert_at(conn, input, position as i64).await?,
         });
     }
     if !saved.is_empty() {
@@ -383,7 +397,7 @@ async fn apply_configuration(store: &SettingsStore, backup: &Backup, config: &Co
     }
     let mut category_ids: HashMap<String, i64> = HashMap::new();
     let names = current.iter().map(|c| (c.name.as_str(), c.id));
-    for (name, id) in plan.items.iter().map(|i| i.name.as_str()).zip(saved.iter().copied()).chain(names) {
+    for (name, id) in plan.items.iter().map(|i| i.input.name.as_str()).zip(saved.iter().copied()).chain(names) {
         category_ids.entry(name_key(name)).or_insert(id);
     }
 
@@ -427,6 +441,7 @@ async fn add_again(engine: &Engine, package: &BackupPackage, categories: &HashMa
         archive_password: package.options.archive_password.clone(),
         paused: Some(true),
         hold_checks: false,
+        arr: None,
         media: package.options.media.clone().map(Into::into),
     };
     let source = match package.source_kind {
@@ -445,18 +460,13 @@ async fn add_again(engine: &Engine, package: &BackupPackage, categories: &HashMa
 }
 
 /// A category after the restore, in the order of the backup.
-#[derive(Debug, Clone, PartialEq)]
 struct PlannedCategory {
     /// Current category with the same name, updated in place (its id stays the same).
     existing: Option<i64>,
     backup_id: Option<i64>,
-    name: String,
-    path: String,
-    extensions: Vec<String>,
-    pattern: String,
+    input: CategoryInput,
 }
 
-#[derive(Debug, PartialEq)]
 struct CategoryPlan {
     items: Vec<PlannedCategory>,
     /// Item becoming the default category. `None` keeps the current default.
@@ -470,24 +480,14 @@ fn plan_categories(current: &[CategoryRow], backup: &[BackupCategory]) -> Catego
     let mut items = Vec::new();
     let mut default = None;
     for category in backup {
-        let name = category.name.trim();
-        if name.is_empty() {
-            continue;
-        }
-        let existing =
-            current.iter().find(|c| !matched.contains(&c.id) && name_key(&c.name) == name_key(name)).map(|c| c.id);
+        let input = category.input();
+        let same_name = |c: &&CategoryRow| !matched.contains(&c.id) && name_key(&c.name) == name_key(&input.name);
+        let existing = current.iter().find(same_name).map(|c| c.id);
         matched.extend(existing);
         if category.is_default && default.is_none() {
             default = Some(items.len());
         }
-        items.push(PlannedCategory {
-            existing,
-            backup_id: category.id,
-            name: name.to_owned(),
-            path: category.path.trim().to_owned(),
-            extensions: normalize_extensions(&category.extensions),
-            pattern: category.pattern.trim().to_owned(),
-        });
+        items.push(PlannedCategory { existing, backup_id: category.id, input });
     }
     CategoryPlan { items, default }
 }
@@ -540,6 +540,8 @@ mod tests {
             is_default,
             position: id,
             pattern: String::new(),
+            kind: String::new(),
+            layout: String::new(),
         }
     }
 
@@ -551,6 +553,8 @@ mod tests {
             extensions: Vec::new(),
             is_default,
             pattern: String::new(),
+            kind: String::new(),
+            layout: String::new(),
         }
     }
 
@@ -602,6 +606,8 @@ mod tests {
         assert!(matches!(parse(&bad_settings), Err(BackupError::Invalid(message)) if message.contains("connections")));
         let unnamed = document(json!({ "categories": [{ "name": " " }] }));
         assert!(matches!(parse(&unnamed), Err(BackupError::Invalid(_))));
+        let bad_kind = document(json!({ "categories": [{ "name": "Games", "kind": "games" }] }));
+        assert!(matches!(parse(&bad_kind), Err(BackupError::Invalid(message)) if message.contains("kind")));
         let bad_rule = document(json!({ "categories": [{ "name": "Games", "pattern": "(" }] }));
         assert!(matches!(parse(&bad_rule), Err(BackupError::Invalid(message)) if message.contains("Games")));
     }
@@ -615,8 +621,11 @@ mod tests {
             [saved_category(5, " videos ", "/media/videos", false), books, saved_category(6, "Downloads", "", false)];
         let plan = plan_categories(&current, &backup);
 
-        let summary: Vec<_> =
-            plan.items.iter().map(|i| (i.existing, i.backup_id, i.name.as_str(), i.path.as_str())).collect();
+        let summary: Vec<_> = plan
+            .items
+            .iter()
+            .map(|i| (i.existing, i.backup_id, i.input.name.as_str(), i.input.path.as_str()))
+            .collect();
         assert_eq!(
             summary,
             [
@@ -625,7 +634,7 @@ mod tests {
                 (Some(1), Some(6), "Downloads", "")
             ]
         );
-        assert_eq!(plan.items[1].extensions, ["epub", "pdf"]);
+        assert_eq!(plan.items[1].input.extensions, ["epub", "pdf"]);
         assert_eq!(plan.default, Some(1));
 
         // Without a default in the backup, the current default stays.
@@ -704,6 +713,8 @@ mod tests {
             extensions: vec!["mkv".into()],
             is_default: false,
             pattern: r"S\d{2}E\d{2}".into(),
+            kind: "series".into(),
+            layout: "{title}".into(),
         };
         db::categories::insert(&db, &videos).await.unwrap();
         db::accounts::insert(&db, "alldebrid", "Mine", r#"{"api_key":"abc"}"#, true).await.unwrap();

@@ -174,6 +174,21 @@ fn entity(text: &str) -> Option<(char, usize)> {
     Some((character, end + 1))
 }
 
+/// Why something does not fit on a disk where `kept` bytes must stay free.
+pub fn space_shortage(needed: u64, free: u64, kept: u64) -> String {
+    let kept = if kept > 0 { format!(" of which {} are kept free", human_bytes(kept)) } else { String::new() };
+    format!("{} needed, {} free{kept}", human_bytes(needed), human_bytes(free))
+}
+
+/// Largest compiled expression: those of users are short, this only stops pathological ones.
+const EXPRESSION_LIMIT: usize = 1 << 20;
+
+/// Compiles an expression written by a user, whatever the case: the rule of a category
+/// (`jeu\.fr`, `S\d{2}E\d{2}`), the links of a plugin.
+pub fn user_regex(pattern: &str) -> Result<regex::Regex, regex::Error> {
+    regex::RegexBuilder::new(pattern).case_insensitive(true).size_limit(EXPRESSION_LIMIT).build()
+}
+
 /// Human-readable byte size for log messages (`1.4 GiB`).
 pub fn human_bytes(bytes: u64) -> String {
     const UNITS: [&str; 6] = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];

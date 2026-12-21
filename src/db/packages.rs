@@ -1,7 +1,7 @@
 use anyhow::Result;
 use sqlx::{AssertSqlSafe, QueryBuilder, Sqlite};
 
-use super::{Db, Table, next_position};
+use super::{Db, Table, arr::ArrLink, next_position};
 use crate::{
     models::{PackageRow, SourceKind, Stage},
     util::now,
@@ -27,6 +27,20 @@ pub struct NewPackage {
 
 pub async fn insert(db: &Db, package: &NewPackage) -> Result<i64> {
     let position = next_position(db, Table::Packages).await?;
+    insert_at(db, package, position).await
+}
+
+/// [`insert`], followed by the application that sent the package.
+pub async fn insert_linked(db: &Db, package: &NewPackage, link: &ArrLink) -> Result<i64> {
+    let position = next_position(db, Table::Packages).await?;
+    let mut tx = super::begin_write(db).await?;
+    let id = insert_at(&mut *tx, package, position).await?;
+    super::arr::link(&mut tx, id, link).await?;
+    tx.commit().await?;
+    Ok(id)
+}
+
+async fn insert_at(db: impl sqlx::SqliteExecutor<'_>, package: &NewPackage, position: i64) -> Result<i64> {
     let id = sqlx::query_scalar(
         "INSERT INTO packages (name, name_locked, category_id, create_subfolder, extract, delete_archives,
             archive_password, source_kind, source, stage, remote_account_id, remote_id, paused, hold_checks, position,
@@ -58,29 +72,41 @@ pub async fn get(db: &Db, id: i64) -> Result<Option<PackageRow>> {
     Ok(sqlx::query_as("SELECT * FROM packages WHERE id = ?").bind(id).fetch_optional(db).await?)
 }
 
+/// Whether the files of a package go to `dir` or below.
+pub async fn uses_folder(db: &Db, dir: &str) -> Result<bool> {
+    let below = "SELECT EXISTS (SELECT 1 FROM packages WHERE dest_dir = ?1
+                 OR substr(dest_dir, 1, length(?1) + 1) IN (?1 || '/', ?1 || '\\'))";
+    Ok(sqlx::query_scalar(below).bind(dir).fetch_one(db).await?)
+}
+
 /// Unfinished packages, in queue order.
 pub async fn list_queue(db: &Db) -> Result<Vec<PackageRow>> {
     Ok(sqlx::query_as("SELECT * FROM packages WHERE finished_at IS NULL ORDER BY position, id").fetch_all(db).await?)
 }
 
 /// Finished packages, newest first, optionally filtered by name or file name.
-pub async fn list_history(db: &Db, query: &str, limit: i64, offset: i64) -> Result<(Vec<PackageRow>, i64)> {
+pub async fn list_history(
+    db: &Db,
+    query: &str,
+    category_id: Option<i64>,
+    limit: i64,
+    offset: i64,
+) -> Result<(Vec<PackageRow>, i64)> {
     let pattern = format!("%{}%", query.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
-    let filter = "finished_at IS NOT NULL AND (? = '%%' OR name LIKE ? ESCAPE '\\'
-        OR EXISTS (SELECT 1 FROM downloads d WHERE d.package_id = packages.id AND d.filename LIKE ? ESCAPE '\\'))";
+    let filter =
+        "finished_at IS NOT NULL AND (?1 IS NULL OR category_id = ?1) AND (?2 = '%%' OR name LIKE ?2 ESCAPE '\\'
+        OR EXISTS (SELECT 1 FROM downloads d WHERE d.package_id = packages.id AND d.filename LIKE ?2 ESCAPE '\\'))";
     let rows = sqlx::query_as(AssertSqlSafe(format!(
-        "SELECT * FROM packages WHERE {filter} ORDER BY finished_at DESC, id DESC LIMIT ? OFFSET ?"
+        "SELECT * FROM packages WHERE {filter} ORDER BY finished_at DESC, id DESC LIMIT ?3 OFFSET ?4"
     )))
-    .bind(&pattern)
-    .bind(&pattern)
+    .bind(category_id)
     .bind(&pattern)
     .bind(limit)
     .bind(offset)
     .fetch_all(db)
     .await?;
     let total = sqlx::query_scalar(AssertSqlSafe(format!("SELECT COUNT(*) FROM packages WHERE {filter}")))
-        .bind(&pattern)
-        .bind(&pattern)
+        .bind(category_id)
         .bind(&pattern)
         .fetch_one(db)
         .await?;
@@ -158,8 +184,15 @@ pub async fn delete(db: &Db, id: i64) -> Result<()> {
     Ok(())
 }
 
-pub async fn clear_history(db: &Db) -> Result<()> {
-    sqlx::query("DELETE FROM packages WHERE finished_at IS NOT NULL").execute(db).await?;
+/// `keep_followed` leaves the packages an application (Sonarr, Radarr...) still has to import.
+pub async fn clear_history(db: &Db, keep_followed: bool) -> Result<()> {
+    sqlx::query(
+        "DELETE FROM packages WHERE finished_at IS NOT NULL
+            AND NOT (? AND id IN (SELECT package_id FROM arr_packages))",
+    )
+    .bind(keep_followed)
+    .execute(db)
+    .await?;
     Ok(())
 }
 
@@ -245,4 +278,38 @@ pub async fn complete(db: &Db, id: i64, from: Stage, error: Option<&str>) -> Res
             .execute(db)
             .await?;
     Ok(result.rows_affected() == 1)
+}
+
+/// Whether Rustload still has something to do by itself in the queue: paused and failed packages
+/// wait for the user and do not count.
+pub async fn any_pending(db: &Db) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM packages p WHERE p.finished_at IS NULL AND p.paused = 0 AND (
+            (p.stage = 'remote' AND p.error IS NULL)
+            OR p.stage IN ('verify', 'extract')
+            OR (p.stage = 'download' AND EXISTS (SELECT 1 FROM downloads d
+                WHERE d.package_id = p.id AND d.status IN ('queued', 'resolving', 'downloading')))))",
+    )
+    .fetch_one(db)
+    .await?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn finds_who_uses_a_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = crate::testing::engine(dir.path()).await;
+        let links = ["https://host.example/a.zip".to_owned()];
+        let id = crate::engine::intake::add_links(&engine, &links, &Default::default()).await.unwrap();
+        let dest_dir = Some(Some("/tv/Dark/Season 01".into()));
+        update(&engine.db, id, PackageUpdate { dest_dir, ..Default::default() }).await.unwrap();
+        for (folder, used) in
+            [("/tv/Dark/Season 01", true), ("/tv/Dark", true), ("/tv/Da", false), ("/tv/Dark%", false)]
+        {
+            assert_eq!(uses_folder(&engine.db, folder).await.unwrap(), used, "{folder}");
+        }
+    }
 }

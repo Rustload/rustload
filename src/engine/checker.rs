@@ -115,7 +115,9 @@ async fn probe(engine: &Engine, url: &str) -> Availability {
 
 /// Name, size and availability of `url` as seen by `handler`, without downloading the file.
 pub(super) async fn probe_with(engine: &Engine, handler: &Handler<'_>, url: &str) -> Availability {
-    let (target, mut headers) = match handler {
+    // Without a hoster, a web page leads to no file at all.
+    let mut direct = true;
+    let (target, mut headers, reach) = match handler {
         Handler::Debrid(account) => {
             return match account.link_info(url).await {
                 Ok(Some(info)) => Availability::Online { filename: info.filename, size: info.size, content_type: None },
@@ -126,36 +128,47 @@ pub(super) async fn probe_with(engine: &Engine, handler: &Handler<'_>, url: &str
         }
         Handler::Hoster(hoster) => {
             let Ok(parsed) = url::Url::parse(url) else { return Availability::Unknown };
-            match hoster.resolve(engine.download_client().public(), &parsed).await {
+            match hoster.info(engine.download_client().reaching(hoster.reach()), &parsed).await {
+                Ok(Some(file)) => {
+                    return Availability::Online { filename: Some(file.name), size: file.size, content_type: None };
+                }
+                Ok(None) => {}
+                Err(HosterError::Offline(reason)) => return Availability::Offline(reason),
+                Err(_) => return Availability::Unknown,
+            }
+            match hoster.resolve(engine.download_client().reaching(hoster.reach()), &parsed).await {
                 Ok(link) if link.filename.is_some() => {
                     return Availability::Online { filename: link.filename, size: link.size, content_type: None };
                 }
-                Ok(link) => (link.url, link.headers),
+                Ok(link) if link.is_unchanged(&parsed) => (link.url, link.headers, Reach::Any),
+                Ok(link) => {
+                    direct = false;
+                    (link.url, link.headers, link.reach)
+                }
                 Err(HosterError::Offline(reason)) => return Availability::Offline(reason),
                 Err(_) => return Availability::Unknown,
             }
         }
-        Handler::Direct => (url.to_owned(), HeaderMap::new()),
+        Handler::Direct => (url.to_owned(), HeaderMap::new(), Reach::Any),
     };
 
     headers.insert(header::RANGE, HeaderValue::from_static("bytes=0-0"));
-    let (response, reach) = match engine.download_client().get(&target, headers, Reach::Any, None).await {
+    let (response, reach) = match engine.download_client().get(&target, headers, reach, None).await {
         Ok(answer) => answer,
         Err(error @ FetchError::PrivateAddress) => return Availability::Offline(error.to_string()),
         Err(_) => return Availability::Unknown,
     };
     let status = response.status();
     if matches!(status.as_u16(), 404 | 410) {
-        return Availability::Offline(format!("HTTP {status}"));
+        return Availability::Offline(format!("file not found on the server (HTTP {})", status.as_u16()));
     }
     if !status.is_success() {
         return Availability::Unknown;
     }
     let probe = Probe::from_response(response, reach);
     if probe.is_html() {
-        // A hoster page: the real name is only known once a plugin or debrid resolves it. Without
-        // either, the link leads to no file at all.
-        return if matches!(handler, Handler::Direct) { Availability::WebPage } else { Availability::Unknown };
+        // The page of a hoster: the real name is only known once it is resolved.
+        return if direct { Availability::WebPage } else { Availability::Unknown };
     }
     let filename = probe.filename.or_else(|| naming::from_url(&probe.final_url));
     Availability::Online { filename, size: probe.size, content_type: probe.content_type }
@@ -194,7 +207,7 @@ pub fn package_name_from_file(filename: &str) -> String {
 
 fn regex_volume() -> &'static regex::Regex {
     static VOLUME: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    VOLUME.get_or_init(|| regex::Regex::new(r"(?i)[._ -]?(part\d+|\d{3}|7z|zip|rar)$").expect("valid regex"))
+    VOLUME.get_or_init(|| regex::Regex::new(r"(?i)([._ -]?part\d+|[._ -](7z|zip|rar))$").expect("valid regex"))
 }
 
 #[cfg(test)]
@@ -208,5 +221,7 @@ mod tests {
         assert_eq!(package_name_from_file("backup.7z.001"), "backup");
         assert_eq!(package_name_from_file("data.tar.gz"), "data");
         assert_eq!(package_name_from_file("video.mkv"), "video");
+        assert_eq!(package_name_from_file("Film.2024.mkv"), "Film.2024");
+        assert_eq!(package_name_from_file("Show - 104.mkv"), "Show - 104");
     }
 }

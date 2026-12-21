@@ -220,7 +220,7 @@ fn disk_outcome(free: u64, total: u64, needed: u64) -> Outcome {
 async fn extractor(ctx: &Context<'_>) -> Outcome {
     let Some(tool) = ctx.engine.extractor.tool_path() else {
         let hint = if crate::media::tools::can_install_seven_zip() {
-            "Install it from Settings › Extraction to extract RAR and 7z archives."
+            "Install it from Settings › Downloads to extract RAR and 7z archives."
         } else if ctx.engine.config.desktop {
             "Install 7-Zip with your package manager (for example `brew install sevenzip` or `apt install 7zip`) to \
              extract RAR and 7z archives."

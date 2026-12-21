@@ -356,7 +356,7 @@ async fn check_http(engine: &Engine, link: &Link, scan_pages: bool, deadline: In
     if let Some(hoster) = engine.hosters.find(url)
         && let Ok(parsed) = url::Url::parse(url)
     {
-        match timeout_at(deadline, hoster.expand(engine.download_client().public(), &parsed)).await {
+        match timeout_at(deadline, hoster.expand(engine.download_client().reaching(hoster.reach()), &parsed)).await {
             Ok(Ok(Some(listing))) if listing.entries.is_empty() => {
                 return info.fail(LinkStatus::Offline, "the folder is empty");
             }

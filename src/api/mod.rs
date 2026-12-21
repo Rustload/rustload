@@ -1,6 +1,9 @@
 //! HTTP API (`/api/...`) and web UI.
 
 mod accounts;
+mod arr;
+#[cfg(test)]
+mod arr_tests;
 mod auth;
 mod backup;
 mod categories;
@@ -14,6 +17,7 @@ mod media;
 mod monitoring;
 mod packages;
 pub mod pairing;
+mod plugins;
 mod settings;
 mod stats;
 mod system;
@@ -53,6 +57,7 @@ pub struct AppState {
     /// Where the interface listens (the configured port may be 0).
     pub address: SocketAddr,
     device_flows: Arc<Mutex<HashMap<String, accounts::DeviceFlow>>>,
+    arr_sessions: Arc<arr::Sessions>,
 }
 
 impl AppState {
@@ -65,6 +70,7 @@ impl AppState {
             pairing: Arc::default(),
             address,
             device_flows: Arc::default(),
+            arr_sessions: Arc::default(),
         }
     }
 
@@ -112,6 +118,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/history/{id}", delete(history::remove))
         .route("/api/history/{id}/redownload", post(history::redownload))
         .route("/api/categories", get(categories::list).post(categories::create))
+        .route("/api/categories/preview", get(categories::preview))
         .route("/api/categories/reorder", post(categories::reorder))
         .route("/api/categories/{id}", put(categories::update).delete(categories::remove))
         .route("/api/accounts", get(accounts::list).post(accounts::create))
@@ -120,6 +127,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/accounts/{id}/check", post(accounts::check))
         .route("/api/accounts/device/{provider}/start", post(accounts::device_start))
         .route("/api/accounts/device/{provider}/poll", post(accounts::device_poll))
+        .route("/api/plugins", get(plugins::list).post(plugins::install))
+        .route("/api/plugins/{id}", put(plugins::update).delete(plugins::remove))
+        .route("/api/plugins/{id}/test", post(plugins::test))
         .route("/api/settings", get(settings::get).put(settings::replace))
         .route("/api/settings/api-key", post(settings::regenerate_api_key))
         .route("/api/notifications/test", post(settings::test_notification))
@@ -140,6 +150,7 @@ pub fn router(state: AppState) -> Router {
     let api = Router::new().merge(public).merge(protected).layer(middleware::map_response(json_errors));
     Router::new()
         .merge(api)
+        .nest("/api/v2", arr::router(state.clone()))
         .route("/metrics", get(monitoring::metrics))
         .fallback(crate::web::serve)
         .layer(middleware::from_fn_with_state(state.clone(), client::guard_host))
