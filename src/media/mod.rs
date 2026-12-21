@@ -207,7 +207,7 @@ impl YtDlp {
         }
         std::fs::create_dir_all(&self.tmp_dir).map_err(|e| MediaError::Failed(format!("cannot copy cookies: {e}")))?;
         let copy = self.tmp_dir.join(format!("cookies-{}.txt", &crate::util::random_token()[..12]));
-        std::fs::copy(source, &copy).map_err(|e| MediaError::Failed(format!("cannot copy cookies: {e}")))?;
+        copy_private(source, &copy).map_err(|e| MediaError::Failed(format!("cannot copy cookies: {e}")))?;
         Ok(Some(CookieCopy(copy)))
     }
 
@@ -257,6 +257,12 @@ impl YtDlp {
         info.name_after_url(url);
         Ok(info)
     }
+}
+
+/// Copies a file for its owner only: `fs::copy` would give the copy the permissions of the source.
+fn copy_private(source: &Path, target: &Path) -> std::io::Result<()> {
+    std::io::copy(&mut std::fs::File::open(source)?, &mut crate::privileges::open_private(target)?)?;
+    Ok(())
 }
 
 /// Private copy of the cookies file, deleted after the run.

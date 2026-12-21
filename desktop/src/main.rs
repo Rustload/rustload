@@ -105,7 +105,7 @@ fn start(app: &AppHandle) -> anyhow::Result<()> {
         Some(dir) => dir.clone(),
         None => app.path().app_local_data_dir().context("no folder for the app's data")?,
     };
-    std::fs::create_dir_all(&data_dir).with_context(|| format!("cannot create {}", data_dir.display()))?;
+    create_data_dir(&data_dir).with_context(|| format!("cannot create {}", data_dir.display()))?;
     let prefs = Prefs::load(&data_dir);
     let mode = prefs.mode.clone();
     app.manage(Desktop { backend: OnceLock::new(), data_dir: data_dir.clone(), prefs: Mutex::new(prefs) });
@@ -134,6 +134,22 @@ fn start(app: &AppHandle) -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     open_args(app, &args, !args.iter().any(|arg| arg == HIDDEN_FLAG));
     Ok(())
+}
+
+/// Creates the app's data folder, for this user only: it holds passwords and keys. Folders above it
+/// are the system's (`~/.local/share`).
+fn create_data_dir(dir: &Path) -> std::io::Result<()> {
+    if dir.is_dir() {
+        return Ok(());
+    }
+    if let Some(parent) = dir.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    #[cfg_attr(not(unix), allow(unused_mut))]
+    let mut builder = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.create(dir)
 }
 
 /// Starts Rustload on this computer, downloading into the user's downloads folder.
