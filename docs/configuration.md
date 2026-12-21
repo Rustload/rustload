@@ -16,13 +16,29 @@ Rustload has two kinds of configuration:
 | `RUSTLOAD_PORT` | `8800` | Web UI and API port |
 | `RUSTLOAD_CNL_HOST` | `127.0.0.1` (`0.0.0.0` in Docker) | Listening address of Click'n'Load |
 | `RUSTLOAD_CNL_PORT` | `9666` | Click'n'Load port (only used when enabled in the settings) |
-| `RUSTLOAD_AUTH` | `true` | `false` disables the login screen — only behind an authenticating reverse proxy |
+| `RUSTLOAD_AUTH` | `true` | `false` disables the login screen — only behind an authenticating reverse proxy, see [Without the login screen](#without-the-login-screen) |
+| `RUSTLOAD_ALLOWED_HOSTS` | – | With `RUSTLOAD_AUTH=false`: domain names Rustload may be opened with, separated by commas (`rustload.example.com`, `*.example.com`) |
+| `RUSTLOAD_TRUSTED_PROXIES` | – | Addresses or networks of your reverse proxies, separated by commas (`172.18.0.2`, `172.18.0.0/16`), see [Reverse proxy](#reverse-proxy) |
 | `RUSTLOAD_ADMIN_USER` / `RUSTLOAD_ADMIN_PASSWORD` | – | Creates the administrator on first start instead of the setup screen |
 | `RUSTLOAD_SECURE_COOKIES` | `false` | Mark the session cookie `Secure` (set it when served over HTTPS) |
 | `RUSTLOAD_LOG` | `info` | Log filter, e.g. `debug` or `info,rustload::engine=debug` (`RUST_LOG` also works) |
 | `PUID` / `PGID` | – | User and group owning every created file (when started as root, as in Docker) |
 | `UMASK` | – | Permission mask of created files: `022` → 644/755, `002` → 664/775. Unset, the process keeps its own (`022` in the Docker image) |
 | `TZ` | `UTC` | Time zone used by the download schedule |
+
+### First start
+
+The first person to open the interface creates the administrator. When the request does not plainly
+come from the local network (public address, domain name, reverse proxy relaying someone from the
+internet...), the page also asks for a **setup code**, so that nobody else can take over a server
+that was just put online. Rustload prints it in its log at each start until the account exists:
+
+```
+WARN no account yet: open the interface to create the administrator. Setup code, asked from outside the local network: ABCD-2345
+```
+
+With Docker, read it with `docker logs rustload`. `RUSTLOAD_ADMIN_USER` and
+`RUSTLOAD_ADMIN_PASSWORD` create the account without this step.
 
 ### Files and permissions
 
@@ -31,6 +47,11 @@ of the `/downloads` folder itself, then drops privileges. Every file and folder 
 `PUID:PGID` with the `UMASK` permissions — including extracted files, whatever permissions were
 stored in the archive. You can also run the container directly as a user (`user: "1000:1000"`);
 `PUID`/`PGID` are then ignored.
+
+Files holding secrets are the exception: on Linux and macOS, only the user running Rustload can read
+the database, the logs and the copies of the cookies file, whatever `UMASK` says. A config folder
+that Rustload creates is private too; one that already exists, such as a mounted volume, keeps its
+permissions.
 
 Partial downloads are written next to their final location as `<name>.<id>.rlpart` and renamed
 when complete, so media servers never see incomplete files under their real name. Media-site
@@ -58,6 +79,10 @@ When adding links you pick a category, or **Automatic**, which takes:
 3. otherwise the default category.
 
 A category without rule nor extension is only used when you pick it.
+
+A category cannot point to the config folder or below it, `..` and symbolic links included:
+downloads could replace Rustload's own files and tools there. Such a category is refused, and the
+files of one saved by an older version fail with a clear error.
 
 Rustload never creates an absolute folder: if it does not exist (volume not mounted, network share
 disconnected), the files sent there fail with a clear error instead of filling the container or
@@ -140,6 +165,11 @@ next to them: RAR (including `part1.rar` and `.r00` volumes), 7z (`.7z.001`), ZI
 `.z01` and `.zip.001`), tarballs and split files (`.001`). Archives are extracted in a hidden
 staging folder first and only moved into place once complete; symlinks inside archives are
 dropped.
+
+An archive can hold far more data than its own size. Extraction is refused when the announced
+content does not fit in the free space, and stopped as soon as less than *Keep at least* (see [Disk
+space](#disk-space)) remains free; what was extracted is then removed and the archives are kept. Free
+some space, then extract again from the package.
 
 Passwords are tried in this order: none, the package password, then the global list
 (*Settings › Extraction*). A password that works moves to the top of the list. Extraction needs
@@ -400,7 +430,8 @@ download manager listening on `http://127.0.0.1:9666`. Enable it in *Settings �
 The browser always contacts `127.0.0.1:9666` on the machine it runs on. The protocol has no
 authentication, so Rustload only listens on the loopback interface by default, only accepts
 requests whose `Host` is a loopback address, and adds received links **paused** (this can be
-changed in the settings).
+changed in the settings). Any web page can send links this way: those of a paused package are not
+contacted before you resume it, so their names and sizes are unknown until then.
 
 - Same machine, without Docker (the desktop app included): nothing to do.
 - Docker on the same machine: the image listens on all interfaces *of the container*; publish the
@@ -464,14 +495,17 @@ Details are passed as environment variables:
 | `RUSTLOAD_PACKAGE_SIZE` | Total size in bytes |
 | `RUSTLOAD_FILES` | Downloaded files, one path per line |
 
+When a command fails, the log tells its exit status and the beginning of its error output, never
+the command itself, which may hold a token.
+
 Example: `curl -s -X POST http://jellyfin:8096/Library/Refresh -H "X-Emby-Token: …"`.
 
 ## API and integrations
 
 The REST API is documented in [API.md](API.md). Tools authenticate with the `X-Api-Key` header; the
 key is shown (and can be regenerated) in *Settings › Integrations*. It can add and manage downloads
-and read the queue, history and logs, but not change settings, accounts or notifications, which
-require a logged-in user.
+and read the queue, categories, history and logs, but not change settings, categories, accounts or
+notifications, which require a logged-in user.
 
 ```sh
 curl -H "X-Api-Key: $KEY" -H "Content-Type: application/json" \
@@ -522,8 +556,38 @@ location /rustload/ {
 }
 ```
 
-When the proxy serves HTTPS, set `RUSTLOAD_SECURE_COOKIES=true`. If the proxy already
-authenticates users, you can set `RUSTLOAD_AUTH=false`.
+When the proxy serves HTTPS, set `RUSTLOAD_SECURE_COOKIES=true`.
+
+Failed logins are limited per address. Behind a proxy, every request comes from the proxy's address:
+set `RUSTLOAD_TRUSTED_PROXIES` to it (`172.18.0.0/16` for a Docker network) so that Rustload counts,
+and shows in its log, the address of `X-Forwarded-For` instead. Only list proxies you control, and
+make them send the header (`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` with
+nginx; Caddy and Traefik do by default).
+
+### Without the login screen
+
+If the proxy already authenticates users, you can set `RUSTLOAD_AUTH=false`. Rustload then only
+answers to addresses that cannot belong to someone else's web site: IP addresses, names without a
+dot (`localhost`, `nas`) and names ending in `.local`, `.lan`, `.home.arpa` or `.internal`.
+Otherwise, a page open in your browser could reach Rustload through its own domain name (DNS
+rebinding). If your proxy passes on the domain name, as with `Host $host` above, allow it:
+
+```yaml
+    environment:
+      RUSTLOAD_AUTH: "false"
+      RUSTLOAD_ALLOWED_HOSTS: rustload.example.com
+```
+
+Any other name gets `403`, except on `/api/health`.
+
+## Links to the local network
+
+Links to your own network (`http://192.168.1.10/file.zip`) work when you add them yourself. A server
+on the internet cannot send Rustload there, though: a redirect from a public address to a private
+one (local network, loopback, link-local) is refused, for the link check and for downloads. Media
+sites are the exception, as yt-dlp follows redirects by itself. When Rustload goes through an
+`HTTP_PROXY`/`HTTPS_PROXY`, the proxy looks names up, and only redirects to a private IP address or a
+local name are recognised.
 
 ## Backups
 
@@ -533,6 +597,11 @@ the settings, merges categories (by name) and accounts (an account already prese
 and same API key, login or Real-Debrid authorisation — is not duplicated, even if its session
 tokens changed since), and can add the saved queue again, paused. Users, the history and the
 statistics are not part of it.
+
+Two things are never taken from a backup, which may come from someone else: the API key, which stays
+the current one, and new values for the settings that run programs or pass them files and options
+(hooks, yt-dlp and ffmpeg paths, cookies file, extra arguments). These keep their current value and
+are listed after the restore, to be typed again if you trust them.
 
 For a complete copy, back up the config folder: `rustload.db` (SQLite, safe to copy while
 Rustload is stopped) holds the queue, history, statistics, settings and accounts.

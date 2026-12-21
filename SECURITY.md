@@ -16,9 +16,19 @@ reporter, unless you prefer to stay anonymous.
 
 ## Deployment advice
 
-- Keep the login enabled unless an authenticating reverse proxy sits in front of Rustload.
+- Keep the login enabled unless an authenticating reverse proxy sits in front of Rustload. Without it
+  (`RUSTLOAD_AUTH=false`), Rustload only answers to local names and to those you list in
+  `RUSTLOAD_ALLOWED_HOSTS`.
+- Create the administrator right after the first start, or set `RUSTLOAD_ADMIN_USER` and
+  `RUSTLOAD_ADMIN_PASSWORD`. From outside the local network, creating it takes the setup code printed
+  in the log.
+- Behind a reverse proxy, set `RUSTLOAD_TRUSTED_PROXIES` to its address so that failed logins are
+  limited per client.
 - Serve it over HTTPS when it is reachable from the internet, and set `RUSTLOAD_SECURE_COOKIES=true`.
-- Treat the API key like a password; regenerate it in *Settings › Integrations* if it leaks.
+- Treat the API key like a password; regenerate it in *Settings › Integrations* if it leaks. It can
+  add downloads and read the logs, but not change settings, categories or accounts.
+- Keep the config folder and backups private: they hold your API keys and passwords. Only restore a
+  backup you trust, and review the commands Rustload lists as not restored before entering them again.
 - Click'n'Load accepts unauthenticated requests by design (that is how the protocol works): only
   enable it when you use it, and do not expose port 9666 to the internet.
 - Hooks run shell commands with the permissions of the Rustload process: only configure commands
