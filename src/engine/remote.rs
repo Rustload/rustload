@@ -16,6 +16,7 @@ use crate::{
     events::{Notice, NoticeLevel},
     models::{PackageRow, Stage},
     settings::NotificationEvent,
+    util::log_name,
 };
 
 const POLL_INTERVAL: Duration = Duration::from_secs(5);
@@ -47,7 +48,7 @@ async fn poll(engine: &Engine, package_id: i64) -> Result<()> {
         let status = match account.transfer_status(&remote_id).await {
             Ok(status) => status,
             Err(DebridError::Temporary(message)) => {
-                tracing::debug!("debrid status of `{}` unavailable: {message}", package.name);
+                tracing::debug!("debrid status of `{}` unavailable: {message}", log_name(&package.name));
                 sleep_or_shutdown(engine, SLOW_POLL_INTERVAL).await?;
                 continue;
             }
@@ -149,7 +150,7 @@ async fn materialize(
         )
         .await?;
     }
-    tracing::info!("`{name}` is ready on {} ({} file(s))", account.label, downloads.len());
+    tracing::info!("`{}` is ready on {} ({} file(s))", log_name(&name), log_name(&account.label), downloads.len());
     engine.events.notice(
         Notice::new(NoticeLevel::Info, "debrid_ready", format!("{name} is ready on the debrid service"))
             .param("name", &name),

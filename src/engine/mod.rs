@@ -49,6 +49,7 @@ use crate::{
     models::{DownloadRow, DownloadStatus, PackageRow, PackageStatus, Stage},
     settings::{Settings, SettingsStore},
     stats::{Snapshot, StatsRecorder},
+    util::log_name,
 };
 use limiter::RateLimiter;
 use live::{LiveRegistry, StopReason};
@@ -609,7 +610,11 @@ impl Engine {
         }
         let _ = tokio::fs::remove_file(remote::torrent_path(&self.config.config_dir, id)).await;
         db::packages::delete(&self.db, id).await?;
-        tracing::info!("package `{}` removed{}", package.name, if delete_files { " with its files" } else { "" });
+        tracing::info!(
+            "package `{}` removed{}",
+            log_name(&package.name),
+            if delete_files { " with its files" } else { "" }
+        );
         self.events.queue_changed();
         self.events.history_changed();
         self.wake();

@@ -14,6 +14,7 @@ use crate::{
     integrations::{hooks, notify::Message},
     models::{DownloadRow, DownloadStatus, PackageRow, Stage},
     settings::NotificationEvent,
+    util::log_name,
 };
 
 /// What happened to the file that triggered [`on_file_settled`].
@@ -96,7 +97,7 @@ pub async fn finish(engine: &Engine, package: &PackageRow, from: Stage, error: O
 
     match &error {
         None => {
-            tracing::info!("package `{}` completed", package.name);
+            tracing::info!("package `{}` completed", log_name(&package.name));
             engine.stats.package_finished(package.id).await;
             engine.events.notice(
                 Notice::new(NoticeLevel::Success, "package_finished", format!("{} completed", package.name))
@@ -105,7 +106,7 @@ pub async fn finish(engine: &Engine, package: &PackageRow, from: Stage, error: O
             dispatch(engine, package, NotificationEvent::PackageFinished, None).await;
         }
         Some(reason) => {
-            tracing::warn!("package `{}` finished with an error: {reason}", package.name);
+            tracing::warn!("package `{}` finished with an error: {reason}", log_name(&package.name));
             engine.events.notice(
                 Notice::new(NoticeLevel::Warning, "extract_failed", format!("{}: {reason}", package.name))
                     .param("name", &package.name)
@@ -120,7 +121,7 @@ pub async fn finish(engine: &Engine, package: &PackageRow, from: Stage, error: O
 
 /// Notifies a package failure (debrid error, files failed for good).
 pub async fn report_failure(engine: &Engine, package: &PackageRow, reason: &str, event: NotificationEvent) {
-    tracing::error!("package `{}` failed: {reason}", package.name);
+    tracing::error!("package `{}` failed: {reason}", log_name(&package.name));
     engine.events.notice(
         Notice::new(NoticeLevel::Error, "package_failed", format!("{} failed: {reason}", package.name))
             .param("name", &package.name)

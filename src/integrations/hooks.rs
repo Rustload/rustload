@@ -9,10 +9,12 @@ use tokio::process::Command;
 use crate::{
     models::{DownloadRow, PackageRow},
     settings::NotificationEvent,
-    util::NoWindow,
+    util::{NoWindow, escape_control, log_name},
 };
 
 const TIMEOUT: Duration = Duration::from_secs(30 * 60);
+/// Characters of the standard error kept to explain a failure.
+const STDERR_EXCERPT: usize = 200;
 
 pub struct PackageInfo {
     event: &'static str,
@@ -47,7 +49,8 @@ impl PackageInfo {
 pub fn spawn(command: String, info: PackageInfo) {
     tokio::spawn(async move {
         if let Err(error) = run(&command, &info).await {
-            tracing::warn!("hook `{command}` failed: {error}");
+            // Not the command: it can hold tokens.
+            tracing::warn!("{} hook failed: {error}", info.event);
         }
     });
 }
@@ -74,7 +77,7 @@ async fn run(command: &str, info: &PackageInfo) -> Result<(), String> {
         .stdin(Stdio::null())
         .kill_on_drop(true);
 
-    tracing::info!("running hook for `{}`", info.name);
+    tracing::info!("running the {} hook for `{}`", info.event, log_name(&info.name));
     let output = tokio::time::timeout(TIMEOUT, process.output())
         .await
         .map_err(|_| "timed out after 30 minutes".to_owned())?
@@ -82,7 +85,49 @@ async fn run(command: &str, info: &PackageInfo) -> Result<(), String> {
     for line in
         String::from_utf8_lossy(&output.stdout).lines().chain(String::from_utf8_lossy(&output.stderr).lines()).take(50)
     {
-        tracing::info!("hook: {line}");
+        tracing::info!("hook: {}", escape_control(line));
     }
-    if output.status.success() { Ok(()) } else { Err(format!("exit status {}", output.status)) }
+    if output.status.success() { Ok(()) } else { Err(failure(&output.status.to_string(), &output.stderr)) }
+}
+
+/// `exit status: 1: curl: (6) Could not resolve host`: the status and the end of the errors.
+fn failure(status: &str, stderr: &[u8]) -> String {
+    let stderr = String::from_utf8_lossy(stderr);
+    let stderr = stderr.trim();
+    if stderr.is_empty() {
+        return status.to_owned();
+    }
+    let skipped = stderr.chars().count().saturating_sub(STDERR_EXCERPT);
+    let excerpt: String = stderr.chars().skip(skipped).collect();
+    format!("{status}: {}{}", if skipped > 0 { "…" } else { "" }, escape_control(&excerpt))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn explains_failures_with_the_end_of_the_errors() {
+        assert_eq!(failure("exit status: 2", b"  \n"), "exit status: 2");
+        assert_eq!(failure("exit status: 1", b"no\nhost\n"), r"exit status: 1: no\nhost");
+        let long = failure("exit status: 1", "é".repeat(300).as_bytes());
+        assert_eq!(long, format!("exit status: 1: …{}", "é".repeat(STDERR_EXCERPT)));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn failures_do_not_repeat_the_command() {
+        let info = PackageInfo {
+            event: "package_finished",
+            id: 1,
+            name: "Movie".into(),
+            dir: String::new(),
+            status: "completed",
+            size: 0,
+            files: Vec::new(),
+        };
+        assert_eq!(run("echo \"$RUSTLOAD_PACKAGE_NAME\" >/dev/null", &info).await, Ok(()));
+        let error = run(": secret-token; echo oops >&2; exit 3", &info).await.unwrap_err();
+        assert!(error.ends_with("3: oops") && !error.contains("secret-token"), "{error}");
+    }
 }
