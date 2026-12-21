@@ -3,7 +3,6 @@
 
 export const en = {
   common: {
-    apply: 'Apply',
     back: 'Back',
     cancel: 'Cancel',
     close: 'Close',
@@ -79,6 +78,7 @@ export const en = {
     label: 'Navigation',
     back: 'Back to downloads',
     folders: 'Folders',
+    others: 'More',
     all: 'All',
     active: 'In progress',
     waiting: 'Waiting',
@@ -159,7 +159,6 @@ export const en = {
     password: 'Archive password',
     noMagnetAccount: 'Magnets and torrents need a debrid account that supports them. Add one in Settings › Accounts.',
     folder: 'Folder',
-    less: 'Fewer options',
     more: 'Options',
     submitPaused: { one: 'Add paused', other: 'Add {count}, paused' },
     submit: { one: 'Download', other: 'Download {count}' },
@@ -240,6 +239,7 @@ export const en = {
 
   first: {
     title: 'Paste a link, it downloads.',
+    bodyTouch: 'File hosts, videos, magnets, web pages: paste the address in the field above.',
     body: 'File hosts, videos, magnets, web pages: press Ctrl V anywhere, or drop a .torrent file here.',
     also: 'To go further',
     account: 'Connect a debrid or premium account',
@@ -375,6 +375,9 @@ export const en = {
       plugins: 'Plugins',
     },
     general: {
+      here: 'Language and alerts',
+      light: 'Light',
+      dark: 'Dark',
       language: 'Language',
       theme: 'Look',
       desktop: 'Browser notifications',
@@ -393,6 +396,7 @@ export const en = {
       },
     },
     downloads: {
+      pace: 'Queue and speed',
       parallel: 'Parallel downloads',
       connections: 'Connections per download',
       connectionsHint:
@@ -517,6 +521,7 @@ export const en = {
       title: 'Archives',
     },
     accounts: {
+      yours: 'Your accounts',
       intro:
         'A debrid service unlocks most file hosts, magnets and torrents. For each link, Rustload tries your premium account of its host first, then the debrid services from top to bottom.',
       add: 'Add account',
@@ -606,7 +611,6 @@ export const en = {
       testSent: 'Test message sent',
       deleteTitle: 'Delete the “{name}” notification?',
       enabledLabel: 'Send notifications to {name}',
-      unsavedHint: 'Notifications are saved with the other settings.',
     },
     browser: {
       title: 'Browser',
@@ -787,6 +791,7 @@ export const en = {
     moveUp: 'Move up',
     moveDown: 'Move down',
     plugins: {
+      installed: 'Installed',
       intro: 'Small additions that act when a download is done, sort files or fetch from other sites.',
       configure: 'Set it up',
       connect: 'Save and test',

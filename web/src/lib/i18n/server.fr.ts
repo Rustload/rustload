@@ -208,8 +208,8 @@ export const phrases: Record<string, string> = {
   '{} PUID/PGID are applied.': '{} PUID et PGID sont appliqués.',
   '{} PUID/PGID are ignored: the container was started as this user.':
     '{} PUID et PGID sont ignorés : le conteneur a été lancé avec cet utilisateur.',
-  'Files are created as root. Set PUID and PGID (the output of `id` on the host) so that they belong to your user.':
-    'Les fichiers sont créés par root. Indiquez PUID et PGID (la commande `id` les affiche sur l’hôte) pour qu’ils appartiennent à votre utilisateur.',
+  'Files are created as root. Set PUID and PGID (the output of “id” on the host) so that they belong to your user.':
+    'Les fichiers sont créés par root. Indiquez PUID et PGID (la commande « id » les affiche sur l’hôte) pour qu’ils appartiennent à votre utilisateur.',
   'File ownership is managed by the operating system (PUID/PGID/UMASK only apply on Linux).':
     'Le système d’exploitation gère le propriétaire des fichiers (PUID, PGID et UMASK ne servent que sous Linux).',
   "Local time: {} (the computer's time zone).": 'Heure locale : {} (fuseau horaire de l’ordinateur).',

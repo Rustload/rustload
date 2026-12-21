@@ -23,7 +23,7 @@
   )
 </script>
 
-<Panel>
+<Panel title={t('settings.downloads.pace')}>
   <Field label={t('settings.downloads.parallel')}>
     {#snippet children({ id, describedBy })}
       <NumberInput {id} {describedBy} bind:value={d.max_parallel} min={1} max={20} class="max-w-40" />

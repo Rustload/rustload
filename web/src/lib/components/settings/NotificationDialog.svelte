@@ -104,7 +104,6 @@
 <Dialog
   bind:open
   title={isNew ? t('settings.notifications.add') : t('settings.notifications.edit')}
-  description={t('settings.notifications.unsavedHint')}
   initialFocus="input"
 >
   <form id="notification-form" class="space-y-4" onsubmit={save}>
@@ -178,10 +177,10 @@
   </form>
 
   {#snippet footer()}
-    <Button icon={Send} loading={testing} disabled={!valid} onclick={test} class="mr-auto">
+    <Button icon={Send} loading={testing} disabled={!valid} onclick={test} class="max-sm:w-full sm:mr-auto">
       {t('settings.notifications.test')}
     </Button>
     <Button onclick={() => (open = false)}>{t('common.cancel')}</Button>
-    <Button type="submit" form="notification-form" variant="primary" disabled={!valid}>{t('common.apply')}</Button>
+    <Button type="submit" form="notification-form" variant="primary" disabled={!valid}>{t('common.save')}</Button>
   {/snippet}
 </Dialog>

@@ -7,8 +7,8 @@
   let { title, children }: { title?: string; children: Snippet } = $props()
 </script>
 
-<details class="group">
-  <summary class="flex cursor-pointer list-none items-center gap-2 text-lg font-semibold tracking-[-0.012em]">
+<details class="group @4xl:ml-[20rem]">
+  <summary class="flex cursor-pointer list-none items-center gap-2 text-lg font-semibold heading">
     <ChevronRight size={18} class="transition-transform duration-150 group-open:rotate-90" aria-hidden="true" />
     {title ?? t('settings.advanced')}
   </summary>

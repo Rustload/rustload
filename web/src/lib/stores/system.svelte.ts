@@ -2,7 +2,7 @@ import { api, type StatsEvent, type System } from '$lib/api'
 import { toasts } from './toasts.svelte'
 
 /** How many one-second speed samples the line of the rail draws. */
-export const SPEED_WINDOW = 90
+const SPEED_WINDOW = 90
 
 class SystemStore {
   info = $state<System | null>(null)

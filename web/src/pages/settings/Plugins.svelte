@@ -38,7 +38,7 @@
   }
 </script>
 
-<Panel description={t('settings.plugins.intro')} flush>
+<Panel title={t('settings.plugins.installed')} description={t('settings.plugins.intro')} flush>
   {#if plugins.list}
     <ul class="divide-y divide-line">
       {#each plugins.list as plugin (plugin.id)}

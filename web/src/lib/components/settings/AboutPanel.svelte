@@ -23,7 +23,7 @@
 </script>
 
 <Panel title={t('settings.about.title')}>
-  <dl class="divide-y divide-line border-y border-line">
+  <dl class="-mt-2.5 divide-y divide-line">
     {#each rows as [label, value, mono] (label)}
       <div class="grid gap-1 py-2.5 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-4">
         <dt class="text-fg-muted">{label}</dt>

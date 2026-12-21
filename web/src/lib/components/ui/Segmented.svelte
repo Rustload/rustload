@@ -49,7 +49,7 @@
       tabindex={selected ? 0 : -1}
       data-value={option.value}
       onclick={() => choose(option.value)}
-      class="h-7 rounded-chip px-2.5 text-small font-medium transition-colors
+      class="h-7 rounded-chip px-2 text-small font-medium transition-colors sm:px-2.5
         {selected ? 'bg-raised text-fg shadow-[0_1px_0_var(--line)]' : 'text-fg-muted hover:text-fg'}"
     >
       {option.label}

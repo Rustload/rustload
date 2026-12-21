@@ -110,7 +110,7 @@
     <IconButton icon={X} label={t('inspector.close')} class="-mt-1 -mr-2" onclick={() => selection.clear()} />
   </div>
 
-  {#if pkg.error}<p class="mt-2 break-words text-bad">{say(pkg.error)}</p>{/if}
+  {#if pkg.error}<p class="mt-2 break-words text-bad first-letter:uppercase">{say(pkg.error)}</p>{/if}
 
   <div class="mt-4 flex flex-wrap gap-1.5">
     {#if finished}
@@ -150,7 +150,10 @@
     <dd class="min-w-0">
       {#if locked || finished}
         <span class="flex items-start gap-1">
-          <span class="min-w-0 flex-1 break-words">{destination ?? '—'}</span>
+          <!-- Cut between folders and words rather than anywhere. -->
+          <span class="min-w-0 flex-1 break-words">
+            {#each (destination ?? '—').split(/(?<=[/\\._-])/) as part, i (i)}{part}<wbr />{/each}
+          </span>
           {#if destination}
             <IconButton
               icon={Copy}

@@ -61,7 +61,7 @@
     {#if !failed}<p class="hidden truncate text-fg-muted @3xl:block">{folder}</p>{/if}
     <p
       class="order-last col-span-2 truncate text-small @3xl:order-none @3xl:col-span-1 @3xl:text-sm
-        {failed ? 'text-bad' : 'text-fg-muted'}"
+        {failed ? 'text-bad first-letter:uppercase' : 'text-fg-muted'}"
       title={kind === 'done' && !failed ? formatDateTime(pkg.finished_at) : failed ? detail : undefined}
     >
       {detail}
