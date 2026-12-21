@@ -28,7 +28,10 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
 use super::{limiter::RateLimiter, live::LiveDownload, naming};
-use crate::hosters::Decryptor;
+use crate::{
+    fetch::{DownloadClient, FetchError, Reach},
+    hosters::Decryptor,
+};
 
 /// Bytes buffered per connection before a positional write. Must stay below the minimum split
 /// size so that splitting never cuts into data being written (see [`SegmentSet::acquire`]).
@@ -63,6 +66,13 @@ impl TransferError {
         }
     }
 
+    fn fetch(error: FetchError) -> Self {
+        match error {
+            FetchError::Http(error) => Self::network(error),
+            FetchError::PrivateAddress | FetchError::TooManyRedirects => Self::Fatal(error.to_string()),
+        }
+    }
+
     fn network(error: reqwest::Error) -> Self {
         Self::Transient(format!("network error: {}", root_cause(&error)))
     }
@@ -83,6 +93,8 @@ fn root_cause(error: &(dyn std::error::Error + 'static)) -> String {
 /// What the first response told us about the file.
 pub struct Probe {
     pub final_url: String,
+    /// What requests to `final_url` may reach.
+    reach: Reach,
     pub size: Option<u64>,
     pub ranges: bool,
     pub filename: Option<String>,
@@ -93,7 +105,7 @@ pub struct Probe {
 }
 
 pub struct Connection<'a> {
-    pub client: &'a reqwest::Client,
+    pub client: &'a DownloadClient,
     pub headers: &'a HeaderMap,
     pub read_timeout: Duration,
 }
@@ -103,22 +115,23 @@ impl Connection<'_> {
     async fn send(
         &self,
         url: &str,
+        reach: Reach,
         range: Option<(u64, Option<u64>)>,
         if_range: Option<&str>,
-    ) -> Result<reqwest::Response, TransferError> {
-        let mut request = self.client.get(url).headers(self.headers.clone());
+    ) -> Result<(reqwest::Response, Reach), TransferError> {
+        let mut headers = self.headers.clone();
         if let Some((start, end)) = range {
             let value = match end {
                 Some(end) => format!("bytes={start}-{}", end - 1),
                 None => format!("bytes={start}-"),
             };
-            request = request.header(header::RANGE, value);
-            if let Some(validator) = if_range {
-                request = request.header(header::IF_RANGE, validator);
+            headers.insert(header::RANGE, HeaderValue::from_str(&value).expect("digits"));
+            if let Some(validator) = if_range.and_then(|validator| HeaderValue::from_str(validator).ok()) {
+                headers.insert(header::IF_RANGE, validator);
             }
         }
-        match tokio::time::timeout(self.read_timeout, request.send()).await {
-            Ok(result) => result.map_err(TransferError::network),
+        match tokio::time::timeout(self.read_timeout, self.client.get(url, headers, reach, None)).await {
+            Ok(result) => result.map_err(TransferError::fetch),
             Err(_) => Err(TransferError::Transient("the server did not answer in time".into())),
         }
     }
@@ -126,32 +139,33 @@ impl Connection<'_> {
     async fn get(
         &self,
         url: &str,
+        reach: Reach,
         range: Option<(u64, Option<u64>)>,
         if_range: Option<&str>,
-    ) -> Result<reqwest::Response, TransferError> {
-        let response = self.send(url, range, if_range).await?;
+    ) -> Result<(reqwest::Response, Reach), TransferError> {
+        let (response, reach) = self.send(url, reach, range, if_range).await?;
         let status = response.status();
         if !status.is_success() {
             return Err(TransferError::from_status(status));
         }
-        Ok(response)
+        Ok((response, reach))
     }
 
     pub async fn probe(&self, url: &str) -> Result<Probe, TransferError> {
-        let response = self.send(url, Some((0, None)), None).await?;
-        let response = match response.status() {
+        let (response, reach) = self.send(url, Reach::Any, Some((0, None)), None).await?;
+        let (response, reach) = match response.status() {
             // Empty files cannot satisfy `bytes=0-`: ask for the whole (empty) body instead.
-            StatusCode::RANGE_NOT_SATISFIABLE => self.get(url, None, None).await?,
+            StatusCode::RANGE_NOT_SATISFIABLE => self.get(url, Reach::Any, None, None).await?,
             status if !status.is_success() => return Err(TransferError::from_status(status)),
-            _ => response,
+            _ => (response, reach),
         };
-        Ok(Probe::from_response(response))
+        Ok(Probe::from_response(response, reach))
     }
 }
 
 impl Probe {
     /// What the headers of a successful response tell about the file.
-    pub fn from_response(response: reqwest::Response) -> Self {
+    pub fn from_response(response: reqwest::Response, reach: Reach) -> Self {
         let headers = response.headers();
         let partial = response.status() == StatusCode::PARTIAL_CONTENT;
         let size = if partial {
@@ -167,6 +181,7 @@ impl Probe {
             .map(str::to_owned);
         Self {
             final_url: response.url().to_string(),
+            reach,
             size,
             ranges: partial && size.is_some(),
             filename: headers
@@ -325,6 +340,7 @@ pub struct Transfer {
     resumable: bool,
     validator: Option<String>,
     url: String,
+    reach: Reach,
     first_response: Mutex<Option<reqwest::Response>>,
     /// Connections currently receiving data.
     streaming: AtomicU32,
@@ -399,6 +415,7 @@ impl Transfer {
                 resumable: probe.ranges,
                 validator: probe.validator,
                 url: probe.final_url,
+                reach: probe.reach,
                 first_response: Mutex::new(probe.response),
                 streaming: AtomicU32::new(0),
                 busy_at: AtomicU32::new(u32::MAX),
@@ -590,7 +607,8 @@ impl Transfer {
         end: u64,
     ) -> Result<reqwest::Response, TransferError> {
         // With If-Range, a server whose file changed answers 200 with the new file.
-        let response = options.connection.get(&self.url, Some((pos, Some(end))), self.validator.as_deref()).await?;
+        let range = Some((pos, Some(end)));
+        let (response, _) = options.connection.get(&self.url, self.reach, range, self.validator.as_deref()).await?;
         let content_range = response.headers().get(header::CONTENT_RANGE);
         let start = content_range.and_then(parse_content_range_start);
         let total = content_range.and_then(parse_content_range_total);

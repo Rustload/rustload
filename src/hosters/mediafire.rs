@@ -8,7 +8,10 @@ use serde_json::Value;
 use url::Url;
 
 use super::{FolderEntry, FolderListing, Hoster, HosterError, HosterLink, host_is, segment_after, status_error};
-use crate::util::join_relative;
+use crate::{
+    fetch::{read_json, read_text},
+    util::join_relative,
+};
 
 pub struct MediaFire;
 
@@ -59,7 +62,7 @@ impl Hoster for MediaFire {
         if !page.status().is_success() {
             return Err(status_error(page.status()));
         }
-        let html = page.text().await?;
+        let html = read_text(page).await?;
         if html.contains("error.php?errno=") || html.contains("File Removed") {
             return Err(HosterError::Offline("the file was removed".into()));
         }
@@ -86,7 +89,7 @@ async fn folder_items(http: &reqwest::Client, key: &str, kind: &str) -> Result<V
         if !response.status().is_success() {
             return Err(status_error(response.status()));
         }
-        let body: Value = response.json().await?;
+        let body: Value = read_json(response).await?;
         let content = &body["response"]["folder_content"];
         if body["response"]["result"] != "Success" {
             let message = body["response"]["message"].as_str().unwrap_or("folder not found");

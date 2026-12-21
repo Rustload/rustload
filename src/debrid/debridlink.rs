@@ -11,7 +11,7 @@ use super::{
     AccountStatus, AuthKind, DebridError, DebridService, HostMatcher, ProviderInfo, ProviderKind, RemoteFile,
     TransferState, TransferStatus, Unlocked, api_key, http_failure, mark_direct, poll_until, strip_direct,
 };
-use crate::util::now;
+use crate::{fetch::read_json, util::now};
 
 pub const ID: &str = "debridlink";
 const API: &str = "https://debrid-link.com/api/v2";
@@ -41,7 +41,7 @@ impl DebridLink {
     async fn send<T: DeserializeOwned>(&self, request: RequestBuilder) -> Result<T, DebridError> {
         let response = request.bearer_auth(&self.api_key).send().await?;
         let status = response.status();
-        let body: Value = response.json().await.unwrap_or(Value::Null);
+        let body: Value = read_json(response).await.unwrap_or(Value::Null);
         if body["success"] == true {
             return serde_json::from_value(body["value"].clone())
                 .map_err(|e| DebridError::Other(format!("unexpected Debrid-Link response: {e}")));

@@ -14,6 +14,7 @@ mod engine;
 mod error;
 mod events;
 mod extract;
+mod fetch;
 mod hosters;
 mod integrations;
 mod logging;

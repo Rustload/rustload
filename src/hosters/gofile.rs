@@ -16,7 +16,10 @@ use tokio::sync::Mutex;
 use url::Url;
 
 use super::{FolderEntry, FolderListing, Hoster, HosterError, HosterLink, host_is, segment_after, status_error};
-use crate::util::join_relative;
+use crate::{
+    fetch::{read_json, read_text},
+    util::join_relative,
+};
 
 const API: &str = "https://api.gofile.io";
 /// Used when the current value cannot be read from Gofile's script.
@@ -41,7 +44,7 @@ impl Gofile {
         if let Some(session) = cached.as_ref().filter(|s| s.created.elapsed() < SESSION_TTL) {
             return Ok(session.clone());
         }
-        let account: Value = http.post(format!("{API}/accounts")).send().await?.json().await?;
+        let account: Value = read_json(http.post(format!("{API}/accounts")).send().await?).await?;
         let token = account["data"]["token"]
             .as_str()
             .ok_or_else(|| HosterError::Temporary("Gofile did not create a guest account".into()))?
@@ -63,7 +66,7 @@ impl Gofile {
         if !response.status().is_success() {
             return Err(status_error(response.status()));
         }
-        let body: Value = response.json().await?;
+        let body: Value = read_json(response).await?;
         match body["status"].as_str() {
             Some("ok") => Ok(body["data"].clone()),
             Some("error-notFound") => Err(HosterError::Offline("folder not found".into())),
@@ -105,7 +108,7 @@ impl Gofile {
 async fn website_token(http: &reqwest::Client) -> Option<String> {
     static TOKEN: OnceLock<Regex> = OnceLock::new();
     let regex = TOKEN.get_or_init(|| Regex::new(r#"wt\s*[:=]\s*["']([A-Za-z0-9]+)["']"#).expect("valid regex"));
-    let script = http.get("https://gofile.io/dist/js/global.js").send().await.ok()?.text().await.ok()?;
+    let script = read_text(http.get("https://gofile.io/dist/js/global.js").send().await.ok()?).await.ok()?;
     regex.captures(&script).map(|c| c[1].to_owned())
 }
 

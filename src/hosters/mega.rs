@@ -21,8 +21,12 @@ use serde_json::{Value, json};
 use url::Url;
 
 use super::{Decryptor, FolderEntry, FolderListing, Hoster, HosterError, HosterLink, host_is};
+use crate::fetch::read_json_up_to;
 
 const API: &str = "https://g.api.mega.co.nz/cs";
+
+/// Shared folders come as one document, a few hundred bytes per file.
+const MAX_ANSWER: usize = 64 * 1024 * 1024;
 
 pub struct Mega;
 
@@ -141,7 +145,7 @@ async fn api(http: &reqwest::Client, request: Value, folder: Option<&str>) -> Re
     if !response.status().is_success() {
         return Err(super::status_error(response.status()));
     }
-    let body: Value = response.json().await?;
+    let body: Value = read_json_up_to(response, MAX_ANSWER).await?;
     let result = match &body {
         Value::Array(items) => items.first().cloned().unwrap_or(Value::Null),
         other => other.clone(),

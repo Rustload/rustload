@@ -15,6 +15,7 @@ use super::{
 };
 use crate::{
     checksum::{FileHash, HashAlgo},
+    fetch::read_json,
     util::now,
 };
 
@@ -79,7 +80,7 @@ impl Rapidgator {
 /// `response_status`/`response_details` instead.
 async fn envelope(response: reqwest::Response) -> Result<Value, CallError> {
     let http_status = response.status().as_u16();
-    match response.json::<Value>().await {
+    match read_json::<Value>(response).await {
         Ok(body) => parse_envelope(http_status, &body),
         Err(_) => Err(map_error(http_status, &format!("Rapidgator answered HTTP {http_status}"))),
     }

@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use futures_util::{StreamExt, stream};
-use reqwest::header::{self, HeaderMap};
+use reqwest::header::{self, HeaderMap, HeaderValue};
 
 use super::{
     Engine,
@@ -16,6 +16,7 @@ use super::{
 use crate::{
     db::{self, packages::PackageUpdate},
     debrid::DebridError,
+    fetch::{FetchError, Reach},
     hosters::HosterError,
     models::DownloadRow,
     util::url_host,
@@ -114,7 +115,7 @@ async fn probe(engine: &Engine, url: &str) -> Availability {
 
 /// Name, size and availability of `url` as seen by `handler`, without downloading the file.
 pub(super) async fn probe_with(engine: &Engine, handler: &Handler<'_>, url: &str) -> Availability {
-    let (target, headers) = match handler {
+    let (target, mut headers) = match handler {
         Handler::Debrid(account) => {
             return match account.link_info(url).await {
                 Ok(Some(info)) => Availability::Online { filename: info.filename, size: info.size, content_type: None },
@@ -125,7 +126,7 @@ pub(super) async fn probe_with(engine: &Engine, handler: &Handler<'_>, url: &str
         }
         Handler::Hoster(hoster) => {
             let Ok(parsed) = url::Url::parse(url) else { return Availability::Unknown };
-            match hoster.resolve(&engine.download_client(), &parsed).await {
+            match hoster.resolve(engine.download_client().public(), &parsed).await {
                 Ok(link) if link.filename.is_some() => {
                     return Availability::Online { filename: link.filename, size: link.size, content_type: None };
                 }
@@ -137,9 +138,10 @@ pub(super) async fn probe_with(engine: &Engine, handler: &Handler<'_>, url: &str
         Handler::Direct => (url.to_owned(), HeaderMap::new()),
     };
 
-    let request = engine.download_client().get(&target).headers(headers).header(header::RANGE, "bytes=0-0");
-    let response = match request.send().await {
-        Ok(response) => response,
+    headers.insert(header::RANGE, HeaderValue::from_static("bytes=0-0"));
+    let (response, reach) = match engine.download_client().get(&target, headers, Reach::Any, None).await {
+        Ok(answer) => answer,
+        Err(error @ FetchError::PrivateAddress) => return Availability::Offline(error.to_string()),
         Err(_) => return Availability::Unknown,
     };
     let status = response.status();
@@ -149,7 +151,7 @@ pub(super) async fn probe_with(engine: &Engine, handler: &Handler<'_>, url: &str
     if !status.is_success() {
         return Availability::Unknown;
     }
-    let probe = Probe::from_response(response);
+    let probe = Probe::from_response(response, reach);
     if probe.is_html() {
         // A hoster page: the real name is only known once a plugin or debrid resolves it. Without
         // either, the link leads to no file at all.

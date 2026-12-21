@@ -28,6 +28,7 @@ use tokio::{io::AsyncWriteExt, sync::Semaphore};
 use tokio_util::sync::CancellationToken;
 
 use super::{MediaSettings, process};
+use crate::fetch::{BodyError, read_json, read_text};
 
 const RELEASES_API: &str = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest";
 const CHECKSUMS_ASSET: &str = "SHA2-256SUMS";
@@ -106,6 +107,12 @@ pub enum InstallError {
 impl InstallError {
     fn unsupported(tool: &'static str) -> Self {
         Self::Unsupported { tool, platform: format!("{OS}/{ARCH}") }
+    }
+}
+
+impl From<BodyError> for InstallError {
+    fn from(error: BodyError) -> Self {
+        Self::Network(error.to_string())
     }
 }
 
@@ -291,7 +298,7 @@ impl MediaTools {
 
     /// Latest official release, remembered for the status.
     pub async fn latest_release(&self) -> Result<Release, InstallError> {
-        let release: Release = self.http.get(RELEASES_API).send().await?.error_for_status()?.json().await?;
+        let release: Release = read_json(self.http.get(RELEASES_API).send().await?.error_for_status()?).await?;
         *self.latest.write().expect("poisoned") = Some(release.tag_name.clone());
         Ok(release)
     }
@@ -346,7 +353,7 @@ impl MediaTools {
     pub async fn install_ffmpeg(&self) -> Result<String, InstallError> {
         let _installing = Installing::start(self, &self.installing_ffmpeg)?;
         let name = ffmpeg_asset_name(OS, ARCH).ok_or_else(|| InstallError::unsupported("ffmpeg"))?;
-        let release: Release = self.http.get(FFMPEG_RELEASES_API).send().await?.error_for_status()?.json().await?;
+        let release: Release = read_json(self.http.get(FFMPEG_RELEASES_API).send().await?.error_for_status()?).await?;
         let (url, expected) = self.verified_asset(&release, name, FFMPEG_CHECKSUMS_ASSET, "ffmpeg").await?;
 
         let (tmp_dir, bin_dir) = (self.tmp_dir(), self.bin_dir());
@@ -434,7 +441,7 @@ impl MediaTools {
         let sums = find(sums).ok_or_else(|| {
             InstallError::Invalid("the release has no checksum file: refusing an unverified binary".into())
         })?;
-        let sums = self.http.get(&sums.browser_download_url).send().await?.error_for_status()?.text().await?;
+        let sums = read_text(self.http.get(&sums.browser_download_url).send().await?.error_for_status()?).await?;
         let expected = checksum_for(&sums, name)
             .ok_or_else(|| InstallError::Invalid(format!("no checksum published for {name}")))?;
         Ok((asset.browser_download_url.clone(), expected))

@@ -4,6 +4,7 @@ use base64::Engine as _;
 use serde_json::json;
 
 use crate::{
+    fetch::read_text,
     settings::{NotificationEvent, NotificationKind, NotificationTarget},
     util::human_bytes,
 };
@@ -138,7 +139,7 @@ impl Notifier {
             Ok(())
         } else {
             let status = response.status();
-            let body = response.text().await.unwrap_or_default();
+            let body = read_text(response).await.unwrap_or_default();
             Err(format!("HTTP {status}: {}", body.chars().take(200).collect::<String>()))
         }
     }

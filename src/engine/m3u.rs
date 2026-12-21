@@ -8,12 +8,13 @@
 
 use std::{collections::HashSet, time::Duration};
 
-use reqwest::header;
+use reqwest::header::{self, HeaderMap};
 use url::Url;
 
 use super::{Engine, naming};
 use crate::{
     db::{self, downloads::NewDownload, packages::PackageUpdate},
+    fetch::{DownloadClient, FetchError, Reach},
     media::{MediaMeta, info::title_from_url, sites::Site},
     models::DownloadRow,
     util::url_host,
@@ -82,12 +83,14 @@ pub fn stream_meta(url: &str) -> MediaMeta {
 /// message...) or cannot be read: the link then follows its usual route. A `.m3u8` link that
 /// does not answer Rustload is taken for a stream: HLS servers often only answer the player of
 /// their site, and yt-dlp can send what it expects (`--referer` in `media.extra_args`).
-pub async fn fetch(client: &reqwest::Client, url: &str) -> Option<Playlist> {
-    let request = client.get(url).timeout(FETCH_TIMEOUT).send().await.and_then(|r| r.error_for_status());
-    let mut response = match request {
+pub async fn fetch(client: &DownloadClient, url: &str) -> Option<Playlist> {
+    let answer = client.get(url, HeaderMap::new(), Reach::Any, Some(FETCH_TIMEOUT)).await;
+    let mut response = match answer.and_then(|(response, _)| Ok(response.error_for_status()?)) {
         Ok(response) => response,
+        // Not for yt-dlp either, which would follow the redirect.
+        Err(FetchError::PrivateAddress) => return None,
         Err(error) => {
-            tracing::debug!("cannot read playlist: {}", error.without_url());
+            tracing::debug!("cannot read playlist: {error}");
             let hls = naming::from_url(url).and_then(|name| naming::extension(&name)).as_deref() == Some("m3u8");
             return hls.then_some(Playlist::Stream);
         }

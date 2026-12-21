@@ -5,7 +5,10 @@ use serde_json::Value;
 use url::Url;
 
 use super::{FolderEntry, FolderListing, Hoster, HosterError, HosterLink, host_is, segment_after, status_error};
-use crate::checksum::{FileHash, HashAlgo};
+use crate::{
+    checksum::{FileHash, HashAlgo},
+    fetch::read_json,
+};
 
 pub struct Pixeldrain;
 
@@ -31,7 +34,7 @@ impl Hoster for Pixeldrain {
         if !response.status().is_success() {
             return Err(status_error(response.status()));
         }
-        let list: Value = response.json().await?;
+        let list: Value = read_json(response).await?;
         let entries = list["files"]
             .as_array()
             .into_iter()
@@ -56,7 +59,7 @@ impl Hoster for Pixeldrain {
         if !response.status().is_success() {
             return Err(status_error(response.status()));
         }
-        let info: Value = response.json().await?;
+        let info: Value = read_json(response).await?;
         Ok(HosterLink {
             filename: info["name"].as_str().map(str::to_owned),
             size: info["size"].as_u64(),

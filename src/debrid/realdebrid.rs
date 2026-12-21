@@ -14,7 +14,7 @@ use super::{
     AccountStatus, AuthKind, DebridError, DebridService, DevicePoll, DeviceStart, HostMatcher, LinkInfo, ProviderInfo,
     ProviderKind, RemoteFile, TransferState, TransferStatus, Unlocked, temporary_status,
 };
-use crate::util::now;
+use crate::{fetch::read_text, util::now};
 
 pub const ID: &str = "realdebrid";
 const API: &str = "https://api.real-debrid.com/rest/1.0";
@@ -113,7 +113,7 @@ impl RealDebrid {
 /// Maps a response: `None` for empty bodies (201/204), errors from `error_code`.
 async fn parse(response: reqwest::Response) -> Result<Option<Value>, DebridError> {
     let status = response.status();
-    let text = response.text().await.map_err(DebridError::from)?;
+    let text = read_text(response).await?;
     if status.is_success() {
         return Ok((!text.trim().is_empty()).then(|| serde_json::from_str(&text).unwrap_or(Value::Null)));
     }
