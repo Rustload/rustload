@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="{{lang}}" data-variant="rust" {{home}}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{title}} · Rustload</title>
+    <meta name="description" content="{{about}}" />
+    <meta name="theme-color" content="#bf4417" />
+    <meta property="og:title" content="{{title}} · Rustload" />
+    <meta property="og:description" content="{{about}}" />
+    <meta property="og:image" content="https://rustload.github.io/rustload/preview.png" />
+    <link rel="icon" href="{{up}}favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="{{up}}mona-sans.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="{{up}}style.css" />
+    <link rel="stylesheet" href="{{up}}docs.css" />
+    <script src="{{up}}look.js"></script>
+  </head>
+  <body class="docs" data-copied="{{w_copied}}">
+    <header class="rail">
+      <a class="logo" href="{{up}}" aria-label="Rustload">{{logo}}</a>
+      <button type="button" class="menu" aria-expanded="false" aria-controls="menu">{{w_menu}}</button>
+      <input type="search" id="search" placeholder="{{w_search}}" aria-label="{{w_searchLabel}}" autocomplete="off" />
+      <nav id="menu" aria-label="Documentation">
+        <a href="{{up}}">{{w_download}}</a>
+{{menu}}
+      </nav>
+      <div class="foot">
+        <div class="looks" role="group" aria-label="{{w_look}}"></div>
+        <a class="lang" id="lang" href="{{otherPage}}" lang="{{otherLang}}">{{w_other}}</a>
+      </div>
+    </header>
+    <main>
+      <div class="results" id="results" data-nothing="{{w_nothing}}" aria-live="polite" hidden></div>
+      <div class="page" id="page">
+        <article>
+          {{notice}}
+          <h1{{id}}>{{title}}</h1>
+          <p class="lead">{{about}}</p>
+          {{body}}
+        </article>
+        <aside class="toc" aria-label="{{w_onPage}}">{{toc}}</aside>
+        <div class="next">{{before}}{{after}}</div>
+        <footer>
+          <a href="{{edit}}">{{w_edit}}</a>
+          <a href="https://github.com/rustload/rustload">{{w_source}}</a>
+          <a href="https://github.com/rustload/rustload/issues">{{w_problem}}</a>
+        </footer>
+      </div>
+    </main>
+    <script src="{{up}}docs.js"></script>
+  </body>
+</html>
