@@ -7,6 +7,12 @@ use axum::{
 };
 use rust_embed::Embed;
 
+/// The interface runs its own files only and talks to this server only (`default-src` covers
+/// scripts, `fetch` and Server-Sent Events). Thumbnails of videos come from their sites; Svelte
+/// sets `style` attributes. The scripts of the desktop app's window are not subject to it.
+const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; img-src 'self' https: http: data:; \
+     style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'";
+
 #[derive(Embed)]
 #[folder = "web/dist/"]
 #[allow_missing = true]
@@ -41,5 +47,18 @@ fn respond(path: &str, data: Vec<u8>, cache: &'static str) -> Response {
         headers.insert(header::CONTENT_TYPE, value);
     }
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
+    headers.insert(header::CONTENT_SECURITY_POLICY, HeaderValue::from_static(CONTENT_SECURITY_POLICY));
     response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pages_carry_the_content_security_policy() {
+        let response = respond("index.html", Vec::new(), "no-cache");
+        let policy = response.headers()[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
+        assert!(policy.starts_with("default-src 'self'; img-src ") && !policy.contains("  "), "{policy}");
+    }
 }
