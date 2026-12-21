@@ -27,6 +27,7 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 COPY migrations ./migrations
+COPY plugins ./plugins
 COPY --from=web /web/dist ./web/dist
 ARG TARGETARCH
 # The amd64 and arm64 builds run at the same time on the build machine: each gets its own caches,
@@ -63,7 +64,7 @@ RUN apk add --no-cache curl xz \
 
 # --- yt-dlp -----------------------------------------------------------------------------------
 # Official standalone musl build (needs only musl and zlib). Media sites change often: the copy
-# installed from Settings > Media into /config/bin takes precedence and is kept up to date.
+# installed from Settings > Video sites into /config/bin takes precedence and is kept up to date.
 FROM --platform=$BUILDPLATFORM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS ytdlp
 ARG TARGETARCH
 ARG YTDLP_VERSION=2026.08.19
