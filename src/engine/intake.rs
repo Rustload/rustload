@@ -18,6 +18,7 @@ use crate::{
     hosters::FolderListing,
     media::{MediaOptions, MediaOptionsPatch, detect_str},
     models::{DownloadStatus, PackageRow, SourceKind, Stage},
+    settings::Settings,
     util::url_host,
 };
 
@@ -34,6 +35,10 @@ pub struct AddOptions {
     pub delete_archives: Option<bool>,
     pub archive_password: Option<String>,
     pub paused: Option<bool>,
+    /// The links come from a web page and not from the user: while the package is paused, nothing is
+    /// requested from them. Only set by Click'n'Load.
+    #[serde(skip)]
+    pub hold_checks: bool,
     /// Options of media links (YouTube...); missing fields use the settings defaults.
     pub media: Option<MediaOptionsPatch>,
 }
@@ -49,6 +54,7 @@ impl AddOptions {
             delete_archives: Some(package.delete_archives),
             archive_password: package.archive_password.clone(),
             paused: None,
+            hold_checks: false,
             media: package.media_options().map(MediaOptionsPatch::from),
         }
     }
@@ -164,6 +170,7 @@ pub async fn add_links(engine: &Engine, links: &[String], options: &AddOptions) 
     if links.is_empty() {
         return Err(IntakeError::NoLinks);
     }
+    let hold = holds_checks(engine, options);
     let mut downloads = Vec::new();
     let mut folder_name = None;
     for url in links {
@@ -180,7 +187,9 @@ pub async fn add_links(engine: &Engine, links: &[String], options: &AddOptions) 
             }));
             continue;
         }
-        match read_playlist(engine, url).await {
+        // A held playlist is read by the availability check once the package is resumed.
+        let playlist = if hold { None } else { read_playlist(engine, url).await };
+        match playlist {
             Some(Playlist::Stream) => {
                 downloads.push(NewDownload { media: Some(m3u::stream_meta(url)), ..NewDownload::link(url.clone()) });
             }
@@ -381,8 +390,17 @@ fn new_package(
         stage: Stage::Remote,
         remote_account_id: None,
         remote_id: None,
-        paused: options.paused.unwrap_or(!settings.downloads.auto_start),
+        paused: is_paused(&settings, options),
+        hold_checks: holds_checks(engine, options),
     }
+}
+
+fn is_paused(settings: &Settings, options: &AddOptions) -> bool {
+    options.paused.unwrap_or(!settings.downloads.auto_start)
+}
+
+fn holds_checks(engine: &Engine, options: &AddOptions) -> bool {
+    options.hold_checks && is_paused(&engine.settings.get(), options)
 }
 
 fn clean_name(name: Option<&str>) -> Option<String> {

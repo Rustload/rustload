@@ -468,6 +468,7 @@ mod tests {
             remote_account_id: None,
             remote_id: None,
             paused: false,
+            hold_checks: false,
         };
         let id = db::packages::insert(db, &package).await.unwrap();
         let new: Vec<db::downloads::NewDownload> = (0..files)

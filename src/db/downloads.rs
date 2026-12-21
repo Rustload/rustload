@@ -129,11 +129,12 @@ pub async fn next_candidates(db: &Db, limit: i64) -> Result<Vec<DownloadRow>> {
     .await?)
 }
 
-/// Queued files whose availability was not checked yet.
+/// Queued files whose availability was not checked yet and may be.
 pub async fn list_unchecked(db: &Db, limit: i64) -> Result<Vec<DownloadRow>> {
     Ok(sqlx::query_as(
         "SELECT d.* FROM downloads d JOIN packages p ON p.id = d.package_id
          WHERE d.checked = 0 AND d.status IN ('queued', 'paused') AND p.finished_at IS NULL
+           AND NOT (p.hold_checks AND p.paused)
          ORDER BY p.position, d.position LIMIT ?",
     )
     .bind(limit)

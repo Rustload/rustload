@@ -426,6 +426,7 @@ async fn add_again(engine: &Engine, package: &BackupPackage, categories: &HashMa
         delete_archives: package.options.delete_archives,
         archive_password: package.options.archive_password.clone(),
         paused: Some(true),
+        hold_checks: false,
         media: package.options.media.clone().map(Into::into),
     };
     let source = match package.source_kind {
