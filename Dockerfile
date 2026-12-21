@@ -42,12 +42,13 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,id=rustload-cargo-regist
  && cp "target/$triple/release/rustload" /rustload
 
 # --- 7-Zip ------------------------------------------------------------------------------------
-# Official static build: distribution packages are compiled without the RAR codec.
+# Official static build, from the GitHub releases 7-zip.org links to: distribution packages are
+# compiled without the RAR codec.
 FROM --platform=$BUILDPLATFORM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS sevenzip
 ARG TARGETARCH
-ARG SEVENZIP_VERSION=2602
-ARG SEVENZIP_SHA256_AMD64=41aaba7b1235304ab5aa0624530c67ae829496cd29e875925271efdccc28c03e
-ARG SEVENZIP_SHA256_ARM64=70ea6cc737ae1495ea2d7eb20ef3120fe579bd3f1a83a9d2362b62ec5bde2bba
+ARG SEVENZIP_VERSION=26.06
+ARG SEVENZIP_SHA256_AMD64=2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e
+ARG SEVENZIP_SHA256_ARM64=edcc408aacce77da5223728f2eceb5e9f6dc713b8a9df934ad21e2a7f7560627
 # The archives use xz's x86/ARM64 filters, which BusyBox's built-in unxz cannot decode: xz-utils does.
 RUN apk add --no-cache curl xz \
  && case "$TARGETARCH" in \
@@ -55,7 +56,7 @@ RUN apk add --no-cache curl xz \
       arm64) arch=arm64; sum="$SEVENZIP_SHA256_ARM64" ;; \
       *) echo "unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
     esac \
- && curl -fsSL -o /tmp/7z.tar.xz "https://7-zip.org/a/7z${SEVENZIP_VERSION}-linux-${arch}.tar.xz" \
+ && curl -fsSL -o /tmp/7z.tar.xz "https://github.com/ip7z/7zip/releases/download/${SEVENZIP_VERSION}/7z$(echo "$SEVENZIP_VERSION" | tr -d .)-linux-${arch}.tar.xz" \
  && echo "$sum  /tmp/7z.tar.xz" | sha256sum -c - \
  && xz -dc /tmp/7z.tar.xz | tar -x -C /tmp 7zzs \
  && install -m 755 /tmp/7zzs /7zz

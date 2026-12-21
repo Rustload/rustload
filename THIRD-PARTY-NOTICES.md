@@ -34,7 +34,7 @@ Rustload runs these programs as separate processes; they are not linked into it.
 
 | Component                                                                       | License                                                                                                                                                                      |
 | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [7-Zip](https://www.7-zip.org) 26.02 (`7zz`, official static build)             | GNU LGPL 2.1 or later, with parts under the BSD 3-clause license, and the unRAR license restriction: the RAR code may only be used to decompress RAR archives, not to create them |
+| [7-Zip](https://www.7-zip.org) 26.06 (`7zz`, official static build)             | GNU LGPL 2.1 or later, with parts under the BSD 3-clause license, and the unRAR license restriction: the RAR code may only be used to decompress RAR archives, not to create them |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) 2026.08.19 (official standalone build) | The Unlicense. The standalone build bundles Python and other components under their own licenses, listed in yt-dlp's [THIRD_PARTY_LICENSES.txt](https://github.com/yt-dlp/yt-dlp/blob/2026.08.19/THIRD_PARTY_LICENSES.txt) |
 | [FFmpeg](https://ffmpeg.org), Alpine Linux package                              | GNU GPL version 3 or later: Alpine builds it with `--enable-gpl --enable-version3` and GPL libraries such as x264, x265 and Xvid                                          |
 | [QuickJS](https://bellard.org/quickjs/), Alpine Linux package                   | MIT                                                                                                                                                                          |
@@ -50,7 +50,7 @@ separate processes.
 | Component                                                                                                  | License                                                                                                     |
 | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | [FFmpeg](https://ffmpeg.org), [yt-dlp's builds](https://github.com/yt-dlp/FFmpeg-Builds) (`win64-gpl`, `winarm64-gpl`) | GNU GPL version 3 or later (GPL configuration); the source code is linked from each build's release page |
-| [7-Zip](https://www.7-zip.org) 26.04 (`7z.exe`, `7z.dll`, from the official installer)                    | GNU LGPL 2.1 or later, with parts under the BSD 3-clause license, and the unRAR license restriction         |
+| [7-Zip](https://www.7-zip.org) 26.06 (`7z.exe`, `7z.dll`, from the official installer)                    | GNU LGPL 2.1 or later, with parts under the BSD 3-clause license, and the unRAR license restriction         |
 
 ## Source code
 
@@ -62,9 +62,8 @@ The programs above under the GNU GPL or LGPL come with their source code:
   (for example [`community/ffmpeg/APKBUILD`](https://gitlab.alpinelinux.org/alpine/aports/-/blob/3.24-stable/community/ffmpeg/APKBUILD)),
   and the corresponding source archives on the
   [Alpine distfiles mirror](https://distfiles.alpinelinux.org/distfiles/v3.24/).
-- **7-Zip 26.02**: [`7z2602-src.tar.xz`](https://7-zip.org/a/7z2602-src.tar.xz) from
-  <https://www.7-zip.org/download.html>; **7-Zip 26.04**:
-  [`7z2604-src.tar.xz`](https://github.com/ip7z/7zip/releases/download/26.04/7z2604-src.tar.xz).
+- **7-Zip 26.06**:
+  [`7z2606-src.tar.xz`](https://github.com/ip7z/7zip/releases/download/26.06/7z2606-src.tar.xz).
 - **FFmpeg builds installed on Windows**: the sources and build scripts are linked from
   <https://github.com/yt-dlp/FFmpeg-Builds>.
 - **yt-dlp**: <https://github.com/yt-dlp/yt-dlp/tree/2026.08.19>.

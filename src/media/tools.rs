@@ -53,9 +53,9 @@ const MAX_FFMPEG_ARCHIVE: u64 = 400 * 1024 * 1024;
 const FFMPEG_BINARIES: [&str; 2] = ["ffmpeg.exe", "ffprobe.exe"];
 
 /// 7-Zip's official releases, pinned like the Docker image's.
-const SEVEN_ZIP_DOWNLOADS: &str = "https://github.com/ip7z/7zip/releases/download/26.04";
+const SEVEN_ZIP_DOWNLOADS: &str = "https://github.com/ip7z/7zip/releases/download/26.06";
 /// The standalone 7z-only tool that unpacks the installer.
-const SEVEN_ZIP_REDUCED: (&str, &str) = ("7zr.exe", "256feca8e274e5da655e2a284fabafd9f554365eb164862089dacd4e8276d282");
+const SEVEN_ZIP_REDUCED: (&str, &str) = ("7zr.exe", "e80db2dad715a6c5adabe292d31ed54e11f4e9b99ca349827b50573b175891bc");
 /// The command line and its library, RAR support included.
 const SEVEN_ZIP_BINARIES: [&str; 2] = ["7z.dll", "7z.exe"];
 
@@ -414,7 +414,7 @@ impl MediaTools {
             tokio::fs::copy(out.join(name), &partial.0).await.map_err(io_error)?;
             replace(&partial.0, &target).await.map_err(io_error)?;
         }
-        // "7-Zip 26.04 (x64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-10-05"
+        // "7-Zip 26.06 (x64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-11-06"
         let version = banner.split(" : ").next().unwrap_or(&banner).to_owned();
         tracing::info!("{version} installed in {}", bin_dir.display());
         Ok(version)
@@ -668,10 +668,10 @@ pub fn can_install_ffmpeg() -> bool {
 fn seven_zip_installer(os: &str, arch: &str) -> Option<(&'static str, &'static str)> {
     match (os, arch) {
         ("windows", "x86_64") => {
-            Some(("7z2604-x64.exe", "d54bf805f9f3704d1e8db2fa3498ae7ef2df0312b40b558e7c71c734430a665d"))
+            Some(("7z2606-x64.exe", "9b697f65ecc2d9b0152f5ee96d72dde522a7827690349d9307935dacf40f42ec"))
         }
         ("windows", "aarch64") => {
-            Some(("7z2604-arm64.exe", "d4117b95495b0e925334ae7b5bddf2853513274603de15dee6acf03999fbc09c"))
+            Some(("7z2606-arm64.exe", "036a00d478ef81f4b4b85fb37b0f934d558341f3f51aa7d36d2a26454740e625"))
         }
         _ => None,
     }
@@ -808,8 +808,8 @@ mod tests {
         assert_eq!(ffmpeg_asset_name("windows", "aarch64"), Some("ffmpeg-master-latest-winarm64-gpl.zip"));
         assert_eq!(ffmpeg_asset_name("linux", "x86_64"), None);
         assert_eq!(ffmpeg_asset_name("macos", "aarch64"), None);
-        assert_eq!(seven_zip_installer("windows", "x86_64").map(|i| i.0), Some("7z2604-x64.exe"));
-        assert_eq!(seven_zip_installer("windows", "aarch64").map(|i| i.0), Some("7z2604-arm64.exe"));
+        assert_eq!(seven_zip_installer("windows", "x86_64").map(|i| i.0), Some("7z2606-x64.exe"));
+        assert_eq!(seven_zip_installer("windows", "aarch64").map(|i| i.0), Some("7z2606-arm64.exe"));
         assert_eq!(seven_zip_installer("linux", "x86_64"), None);
         for sum in [SEVEN_ZIP_REDUCED.1, seven_zip_installer("windows", "x86_64").unwrap().1] {
             assert!(sum.len() == 64 && sum.bytes().all(|b| b.is_ascii_hexdigit()));
