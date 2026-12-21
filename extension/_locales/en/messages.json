@@ -128,7 +128,7 @@
     }
   },
   "sentPackages_one": {
-    "message": "$COUNT$ package added",
+    "message": "$COUNT$ download added",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -136,7 +136,7 @@
     }
   },
   "sentPackages_other": {
-    "message": "$COUNT$ packages added",
+    "message": "$COUNT$ downloads added",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -144,7 +144,7 @@
     }
   },
   "morePackages_one": {
-    "message": "$NAME$ and $COUNT$ other package",
+    "message": "$NAME$ and $COUNT$ other download",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -155,7 +155,7 @@
     }
   },
   "morePackages_other": {
-    "message": "$NAME$ and $COUNT$ other packages",
+    "message": "$NAME$ and $COUNT$ other downloads",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -324,7 +324,7 @@
     "message": "Connect your Rustload"
   },
   "setupBody": {
-    "message": "Enter your server address and API key once. You’ll find the key in Rustload under Settings → Integrations."
+    "message": "Enter your server address and API key once. You’ll find the key in Rustload under Settings → Connections."
   },
   "permissionTitle": {
     "message": "Access to your server is needed"
@@ -391,10 +391,10 @@
     }
   },
   "errAuth": {
-    "message": "Wrong API key. Copy it again from Settings → Integrations in Rustload."
+    "message": "Wrong API key. Copy it again from Settings → Connections in Rustload."
   },
   "errAuthMissing": {
-    "message": "This server needs an API key: copy it from Settings → Integrations in Rustload."
+    "message": "This server needs an API key: copy it from Settings → Connections in Rustload."
   },
   "errRefused": {
     "message": "The server or a proxy in front of it refused the request (HTTP 401). Check the address, or the proxy’s access rules."
@@ -617,7 +617,7 @@
     "message": "API key"
   },
   "optApiKeyHint": {
-    "message": "In Rustload, open Settings → Integrations and copy the API key."
+    "message": "In Rustload, open Settings → Connections and copy the API key."
   },
   "optShowKey": {
     "message": "Show the key"
@@ -657,7 +657,7 @@
     "message": "Add paused"
   },
   "optAddPausedHint": {
-    "message": "New packages wait in the queue until you start them in Rustload."
+    "message": "New downloads wait in the queue until you start them in Rustload."
   },
   "optCategory": {
     "message": "Category"

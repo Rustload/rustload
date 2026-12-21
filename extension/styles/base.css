@@ -1,62 +1,55 @@
 /*
  * Rustload design tokens and building blocks, shared by every extension page.
- * Mirrors web/src/app.css and web/DESIGN.md: light "aluminium" / dark "steel", the signal colour
- * (oxide / ember, docs/brand) only for live transfers and the single primary action, condensed figures, rows not cards,
- * 1 px borders, 6 px controls, 10 px panels, no gradients, no blur.
+ * Mirrors web/src/app.css and web/DESIGN.md, in the rust and ember looks: the colour only for what is
+ * moving and the single primary action, condensed figures, rows not cards, no gradients.
  */
 
 @font-face {
-  font-family: 'Archivo Variable';
+  font-family: 'Mona Sans Variable';
   font-style: normal;
   font-display: swap;
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
-  src: url('../fonts/archivo-latin-ext-wdth-normal.woff2') format('woff2-variations');
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  src: url('../fonts/mona-sans-latin-ext-wdth-normal.woff2') format('woff2-variations');
   unicode-range:
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
     U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 @font-face {
-  font-family: 'Archivo Variable';
+  font-family: 'Mona Sans Variable';
   font-style: normal;
   font-display: swap;
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
-  src: url('../fonts/archivo-latin-wdth-normal.woff2') format('woff2-variations');
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  src: url('../fonts/mona-sans-latin-wdth-normal.woff2') format('woff2-variations');
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
     U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 :root {
-  --bg: #e8ecef;
-  --panel: #f5f7f8;
+  --bg: #ffffff;
+  --panel: #f6f7f7;
   --raised: #ffffff;
-  --sunken: #dfe4e8;
-  --line: #cdd5dc;
-  --line-strong: #b3bec7;
-  --fg: #18212a;
-  --fg-muted: #56636f;
-  --fg-faint: #7d8994;
+  --sunken: #eff1f1;
+  --line: #e2e4e4;
+  --line-strong: #c1c5c5;
+  --fg: #191512;
+  --fg-muted: #5f5a57;
+  --fg-faint: #746f6b;
   --brand: #c24e1b;
-  --signal: #c24e1b;
-  --signal-ink: #a6420f;
+  --signal: #bf4417;
   --signal-fg: #ffffff;
-  --signal-wash: color-mix(in oklab, #c24e1b 13%, transparent);
-  --ok: #1f8a5b;
-  --ok-wash: color-mix(in oklab, #1f8a5b 13%, transparent);
-  --bad: #c22f55;
-  --bad-wash: color-mix(in oklab, #c22f55 12%, transparent);
-  --info: #2f6db5;
-  --info-wash: color-mix(in oklab, #2f6db5 12%, transparent);
-  --warn: #8a6400;
-  --warn-wash: color-mix(in oklab, #c79a2a 16%, transparent);
-  --focus: #2f6db5;
-  --overlay: rgb(24 33 42 / 0.45);
-  --shadow-pop: 0 1px 2px rgb(24 33 42 / 0.08), 0 12px 32px -8px rgb(24 33 42 / 0.25);
+  --signal-wash: color-mix(in oklab, #bf4417 13%, transparent);
+  --ok: #1b7a50;
+  --bad: #a8123c;
+  --info: #5f5a57;
+  --info-wash: color-mix(in oklab, #5f5a57 12%, transparent);
+  --warn: #7d5a00;
+  --focus: #191512;
 
-  --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Mona Sans Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace;
   --radius-control: 6px;
   --radius-panel: 10px;
@@ -65,29 +58,29 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1c242c;
-    --panel: #222c35;
-    --raised: #2a3540;
-    --sunken: #182027;
-    --line: #34414d;
-    --line-strong: #465563;
-    --fg: #e4e9ed;
-    --fg-muted: #93a1ad;
-    --fg-faint: #6b7a87;
+    --bg: #17110f;
+    --panel: #1e1613;
+    --raised: #2a1f1a;
+    --sunken: #261c18;
+    --line: #34271f;
+    --line-strong: #5a473d;
+    --fg: #f5eeea;
+    --fg-muted: #b3a49b;
+    --fg-faint: #9a8a81;
     --brand: #f27318;
-    --signal: #f27318;
-    --signal-ink: #ff9150;
-    --signal-fg: #1f0f04;
-    --signal-wash: color-mix(in oklab, #f27318 12%, transparent);
-    --ok: #45c08e;
-    --ok-wash: color-mix(in oklab, #45c08e 12%, transparent);
-    --bad: #f2738a;
-    --bad-wash: color-mix(in oklab, #f2738a 12%, transparent);
-    --info: #79aee9;
-    --info-wash: color-mix(in oklab, #79aee9 12%, transparent);
-    --warn: #dcb862;
+    --signal: #ab3f16;
+    --signal-ink: #ff9463;
+    --signal-fg: #ffffff;
+    --signal-wash: color-mix(in oklab, #ab3f16 12%, transparent);
+    --ok: #74cfa1;
+    --ok-wash: color-mix(in oklab, #74cfa1 12%, transparent);
+    --bad: #ff8fa6;
+    --bad-wash: color-mix(in oklab, #ff8fa6 12%, transparent);
+    --info: #b3a49b;
+    --info-wash: color-mix(in oklab, #b3a49b 12%, transparent);
+    --warn: #e0bb66;
     --warn-wash: color-mix(in oklab, #dcb862 12%, transparent);
-    --focus: #79aee9;
+    --focus: #f5eeea;
     --overlay: rgb(10 14 18 / 0.6);
     --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 40px -10px rgb(0 0 0 / 0.55);
     color-scheme: dark;
@@ -114,6 +107,7 @@ body {
   font-family: var(--font-sans);
   font-size: 0.875rem;
   line-height: 1.45;
+  word-spacing: 0.05em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -180,20 +174,17 @@ a {
 
 /* Numbers are condensed, words are not. */
 .num {
-  font-stretch: 78%;
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1;
+  font-stretch: 88%;
 }
 
 .readout {
-  font-stretch: 64%;
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1;
+  font-stretch: 78%;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 
 .heading {
-  font-stretch: 112%;
+  font-stretch: 100%;
   letter-spacing: -0.005em;
 }
 
@@ -521,10 +512,6 @@ kbd {
   color: var(--info);
 }
 
-.tone-warn {
-  color: var(--warn);
-}
-
 .status-dot {
   display: inline-block;
   width: 0.375rem;
@@ -621,7 +608,7 @@ kbd {
 .state-title {
   font-size: 0.9375rem;
   font-weight: 600;
-  font-stretch: 112%;
+  font-stretch: 100%;
   letter-spacing: -0.005em;
 }
 

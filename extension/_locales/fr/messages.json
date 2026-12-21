@@ -128,7 +128,7 @@
     }
   },
   "sentPackages_one": {
-    "message": "$COUNT$ paquet ajouté",
+    "message": "$COUNT$ téléchargement ajouté",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -136,7 +136,7 @@
     }
   },
   "sentPackages_other": {
-    "message": "$COUNT$ paquets ajoutés",
+    "message": "$COUNT$ téléchargements ajoutés",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -144,7 +144,7 @@
     }
   },
   "morePackages_one": {
-    "message": "$NAME$ et $COUNT$ autre paquet",
+    "message": "$NAME$ et $COUNT$ autre téléchargement",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -155,7 +155,7 @@
     }
   },
   "morePackages_other": {
-    "message": "$NAME$ et $COUNT$ autres paquets",
+    "message": "$NAME$ et $COUNT$ autres téléchargements",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -324,7 +324,7 @@
     "message": "Connectez votre Rustload"
   },
   "setupBody": {
-    "message": "Saisissez une fois l’adresse de votre serveur et la clé d’API. La clé se trouve dans Rustload, sous Paramètres → Intégrations."
+    "message": "Saisissez une fois l’adresse de votre serveur et la clé d’API. La clé se trouve dans Rustload, sous Paramètres → Connexions."
   },
   "permissionTitle": {
     "message": "Accès à votre serveur nécessaire"
@@ -391,10 +391,10 @@
     }
   },
   "errAuth": {
-    "message": "Clé d’API incorrecte. Copiez-la à nouveau depuis Paramètres → Intégrations dans Rustload."
+    "message": "Clé d’API incorrecte. Copiez-la à nouveau depuis Paramètres → Connexions dans Rustload."
   },
   "errAuthMissing": {
-    "message": "Ce serveur demande une clé d’API : copiez-la depuis Paramètres → Intégrations dans Rustload."
+    "message": "Ce serveur demande une clé d’API : copiez-la depuis Paramètres → Connexions dans Rustload."
   },
   "errRefused": {
     "message": "Le serveur ou un proxy placé devant lui a refusé la requête (HTTP 401). Vérifiez l’adresse, ou les règles d’accès du proxy."
@@ -617,7 +617,7 @@
     "message": "Clé d’API"
   },
   "optApiKeyHint": {
-    "message": "Dans Rustload, ouvrez Paramètres → Intégrations et copiez la clé d’API."
+    "message": "Dans Rustload, ouvrez Paramètres → Connexions et copiez la clé d’API."
   },
   "optShowKey": {
     "message": "Afficher la clé"
@@ -657,7 +657,7 @@
     "message": "Ajouter en pause"
   },
   "optAddPausedHint": {
-    "message": "Les nouveaux paquets attendent dans la file jusqu’à ce que vous les démarriez dans Rustload."
+    "message": "Les nouveaux téléchargements attendent dans la file jusqu’à ce que vous les démarriez dans Rustload."
   },
   "optCategory": {
     "message": "Catégorie"

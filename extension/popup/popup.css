@@ -1,4 +1,4 @@
-/* Toolbar popup: a pocket version of the dashboard. */
+/* Toolbar popup: a pocket version of the list. */
 
 html,
 body {
@@ -20,7 +20,21 @@ body {
   gap: 0.625rem;
   height: 2.75rem;
   padding: 0 0.375rem 0 0.875rem;
-  border-bottom: 1px solid var(--line);
+  background: var(--signal);
+  color: var(--signal-fg);
+}
+
+/* The band of colour the transfers come out of, as in Rustload itself. */
+.top,
+.meter {
+  --brand: #fff;
+  --fg: #fff;
+  --fg-muted: rgb(255 255 255 / 0.84);
+  --fg-faint: rgb(255 255 255 / 0.84);
+  --line: rgb(255 255 255 / 0.2);
+  --line-strong: rgb(255 255 255 / 0.4);
+  --focus: #fff;
+  --sunken: rgb(255 255 255 / 0.15);
 }
 
 .conn {
@@ -53,7 +67,10 @@ body {
   grid-template-columns: 10.75rem minmax(0, 1fr);
   align-items: end;
   gap: 0 1.25rem;
+  margin-bottom: 0.875rem;
   padding: 0.875rem 0.875rem 1rem;
+  background: var(--signal);
+  color: var(--signal-fg);
 }
 
 .speed {
@@ -65,7 +82,6 @@ body {
 
 .speed-value {
   font-size: 4rem;
-  font-weight: 350;
   line-height: 0.85;
 }
 
@@ -84,7 +100,7 @@ body {
 }
 
 .speed-arrow.is-moving {
-  color: var(--signal-ink);
+  color: #fff;
 }
 
 .status-line {
@@ -153,7 +169,7 @@ body {
 }
 
 #spark rect {
-  fill: var(--signal);
+  fill: rgb(255 255 255 / 0.85);
 }
 
 /* ---- Active transfers ---------------------------------------------------------------------- */
