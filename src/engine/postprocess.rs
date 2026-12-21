@@ -10,6 +10,7 @@ use crate::{
     db,
     extract::{ExtractError, find_archives},
     models::{DownloadRow, Stage},
+    util::log_name,
 };
 
 pub async fn run(engine: Arc<Engine>, package_id: i64, extraction: Extraction) {
@@ -19,7 +20,7 @@ pub async fn run(engine: Arc<Engine>, package_id: i64, extraction: Extraction) {
             Ok(()) => lifecycle::finish(&engine, &package, Stage::Extract, None).await,
             // Shutdown: stay in the extract stage, it restarts on next boot.
             Err(error) if extraction.cancel.is_cancelled() => {
-                tracing::info!("extraction of `{}` interrupted: {error}", package.name);
+                tracing::info!("extraction of `{}` interrupted: {error}", log_name(&package.name));
                 Ok(())
             }
             Err(error) => lifecycle::finish(&engine, &package, Stage::Extract, Some(error)).await,

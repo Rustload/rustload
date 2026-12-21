@@ -25,6 +25,7 @@ use crate::{
     integrations::notify::Message,
     models::{DownloadRow, DownloadStatus, Stage},
     settings::NotificationEvent,
+    util::log_name,
 };
 
 /// Values of `downloads.checksum_status`.
@@ -169,7 +170,10 @@ async fn conclude(engine: &Engine, package_id: i64, outcome: Outcome) -> Result<
         return Ok(());
     }
     if outcome.rejected == 0 {
-        tracing::info!("{}: files rejected by an interrupted verification are downloaded again", package.name);
+        tracing::info!(
+            "{}: files rejected by an interrupted verification are downloaded again",
+            log_name(&package.name)
+        );
     }
     if files.iter().any(|f| f.status == DownloadStatus::Failed) {
         // Reports the package as failed unless other files are still to download.
@@ -223,7 +227,7 @@ async fn reject(engine: &Engine, package_name: &str, check: &Check) -> Result<()
     }
 
     let detail = format!("{}: {error}", check.name);
-    tracing::warn!("{package_name}: {detail}");
+    tracing::warn!("{}: {detail}", log_name(package_name));
     let level = if again { NoticeLevel::Warning } else { NoticeLevel::Error };
     engine.events.notice(
         Notice::new(level, "checksum_failed", format!("{package_name}: {detail}"))
@@ -255,7 +259,7 @@ async fn unreadable(engine: &Engine, package_name: &str, check: &Check, error: &
     };
     db::downloads::update(&engine.db, check.id, update).await?;
     engine.stats.file_failed().await;
-    tracing::warn!("{package_name}: {}: {message} ({})", check.name, check.path.display());
+    tracing::warn!("{}: {}: {message} ({})", log_name(package_name), check.name, check.path.display());
     engine.events.notice(
         Notice::new(NoticeLevel::Error, "download_failed", format!("{} failed: {message}", check.name))
             .param("name", &check.name)

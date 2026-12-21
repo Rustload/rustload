@@ -9,6 +9,7 @@ use std::{
 use zip::{ZipArchive, result::ZipError};
 
 use super::{ExtractError, Progress};
+use crate::util::log_name;
 
 pub async fn extract(
     archive: &Path,
@@ -38,14 +39,14 @@ fn extract_blocking(
         .map_err(zip_error)?;
         // `enclosed_name` rejects absolute paths and `..` traversal.
         let Some(relative) = entry.enclosed_name() else {
-            tracing::warn!("skipped unsafe path in archive: {}", String::from_utf8_lossy(entry.name_raw()));
+            tracing::warn!("skipped unsafe path in archive: {}", log_name(&String::from_utf8_lossy(entry.name_raw())));
             continue;
         };
         let target: PathBuf = dest.join(relative);
         if entry.is_dir() {
             std::fs::create_dir_all(&target)?;
         } else if entry.is_symlink() {
-            tracing::warn!("skipped symlink in archive: {}", String::from_utf8_lossy(entry.name_raw()));
+            tracing::warn!("skipped symlink in archive: {}", log_name(&String::from_utf8_lossy(entry.name_raw())));
         } else {
             if let Some(parent) = target.parent() {
                 std::fs::create_dir_all(parent)?;

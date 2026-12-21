@@ -34,7 +34,7 @@ use crate::{
     },
     models::{DownloadRow, DownloadStatus, PackageRow},
     settings::{FileExists, Settings},
-    util::{now, url_host},
+    util::{escape_control, now, url_host},
 };
 
 /// `via` of downloads handled by yt-dlp.
@@ -417,7 +417,7 @@ pub(super) async fn download(
 
     let plan = options.plan(ffmpeg);
     for note in &plan.notes {
-        tracing::warn!("{label}: {note}");
+        tracing::warn!("{}: {note}", escape_control(&label));
     }
     let cookies = ytdlp.cookies().map_err(|e| TaskError::Fatal(e.to_string()))?;
     let mut args = ytdlp.base_args(cookies.as_ref());
@@ -433,7 +433,7 @@ pub(super) async fn download(
     args.extend(plan.args().map(OsString::from));
     args.extend(ytdlp.tail_args(&download.url));
 
-    tracing::info!("downloading {label} with yt-dlp");
+    tracing::info!("downloading {} with yt-dlp", escape_control(&label));
     let started = Instant::now();
     let resumed_from = live.downloaded.load(Ordering::Relaxed);
     let mut running = Running::spawn(&ytdlp.program, &args, &ytdlp.tmp_dir)
