@@ -41,12 +41,14 @@ page explains how the pieces fit together, for contributors.
 | `src/checksum.rs` | Hash algorithms, checksum file parsing (`.sfv`, `.md5`, `.sha*`), streaming file hashing |
 | `src/integrations/` | Watch folder, Click'n'Load, notifications, hooks, Telegram bot |
 | `src/api/` | HTTP handlers, authentication, JSON views |
+| `src/net.rs` | Address and host name rules: local or public, trusted networks |
+| `src/fetch.rs` | HTTP client of downloads and link checks (no redirect from the internet to the local network), bounded response bodies |
 | `src/events.rs` | Event bus feeding Server-Sent Events |
 | `src/stats.rs` | Download statistics: recorded as files finish (each file and package once, `counted` columns), aggregated for `/api/stats` |
 | `src/backup.rs` | Backup export, validation and restore (settings, categories, accounts, queue) |
 | `src/diagnostics.rs` | Installation checks ("doctor"): one function per check, listed in `diagnostics::run` |
 | `src/logging.rs` | stdout + rotating file + in-memory buffer streamed to the UI |
-| `src/privileges.rs` | `PUID`/`PGID`/`UMASK` handling |
+| `src/privileges.rs` | `PUID`/`PGID`/`UMASK` handling, files only their owner may read |
 | `web/` | Svelte 5 + Tailwind interface (see `web/DESIGN.md`) |
 | `desktop/` | The desktop app (Tauri), a Cargo workspace of its own (below) |
 

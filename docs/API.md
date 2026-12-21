@@ -14,10 +14,13 @@ Conventions:
 - Tools can use the `X-Api-Key` header instead of a session. The API key cannot reach
   `/api/settings*`, `/api/accounts*`, `/api/notifications*`, `/api/auth/*`, `/api/backup*`,
   `/api/integrations/*`, `/api/system/diagnostics`, `/api/media/install`, `/api/media/ffmpeg/install`
-  and `/api/extraction/*` (`403 SESSION_REQUIRED`).
+  and `/api/extraction/*`, and can only read `/api/categories` (`403 SESSION_REQUIRED`).
 - Authentication is a session cookie (`rustload_session`, HttpOnly, SameSite=Strict). Every `/api/*` route
   except `/api/auth/status`, `/api/auth/login`, `/api/auth/setup`, `/api/auth/handoff` and `/api/health` answers
   `401 {code:"UNAUTHORIZED"}` without a valid session (unless auth is disabled server-side).
+- When auth is disabled server-side (`RUSTLOAD_AUTH=false`), requests whose `Host` is neither local
+  nor listed in `RUSTLOAD_ALLOWED_HOSTS` get `403 HOST_NOT_ALLOWED` (plain text outside `/api`),
+  except on `/api/health`. See [configuration.md](configuration.md#without-the-login-screen).
 
 ---
 
@@ -25,15 +28,21 @@ Conventions:
 
 | Method | Path | Body | Response |
 |---|---|---|---|
-| GET | `/api/auth/status` | – | `{ auth_enabled: bool, setup_required: bool, user: { username } \| null, desktop: bool }` |
-| POST | `/api/auth/setup` | `{ username, password }` | `{ user: { username } }` + cookie. `409 ALREADY_SETUP` if a user exists |
-| POST | `/api/auth/login` | `{ username, password, remember?: bool }` | `{ user: { username } }` + cookie. `401 INVALID_CREDENTIALS` |
+| GET | `/api/auth/status` | – | `{ auth_enabled: bool, setup_required: bool, setup_code_required: bool, user: { username } \| null, desktop: bool }` |
+| POST | `/api/auth/setup` | `{ username, password, code?: string }` | `{ user: { username } }` + cookie. `409 ALREADY_SETUP` if a user exists, `403 SETUP_CODE` for a missing or wrong code (see below), `429 TOO_MANY_ATTEMPTS` |
+| POST | `/api/auth/login` | `{ username, password, remember?: bool }` | `{ user: { username } }` + cookie. `401 INVALID_CREDENTIALS`, `429 TOO_MANY_ATTEMPTS` |
 | POST | `/api/auth/logout` | – | `204` |
 | PUT | `/api/auth/password` | `{ current_password, new_password }` | `204`. `400 INVALID_CREDENTIALS` |
 | GET | `/api/auth/handoff?code=…&next=…` | – | Desktop app only: `303` to `next` + cookie. `401` for an unknown or used code, `404` on a server |
 | POST | `/api/desktop/pair` | `{ browser?: string }` | Desktop app only, for the browser extension: `{ api_key, url }` once allowed in the app (see below) |
 
-Password rules: at least 8 characters.
+Password rules: at least 8 characters. Bodies are limited to 16 KiB (`413 PAYLOAD_TOO_LARGE`).
+
+`setup_code_required` is `true` when the administrator is still to be created and this request does
+not plainly come from the local network: `POST /api/auth/setup` then needs the `code` printed in the
+server's log (`ABCD-2345`; case, spaces and the dash do not matter). Wrong codes count as failed
+logins, a missing one does not. After 20 failures, an address gets `429 TOO_MANY_ATTEMPTS` for up to
+15 minutes.
 
 `desktop` is `true` when Rustload runs inside the desktop app on this computer. Its interface only
 answers on `127.0.0.1`, its account has a random password, and the app opens the window through
@@ -420,12 +429,12 @@ type Category = {
 Automatic mode takes the first category whose `pattern` matches the package name, one of its links
 or file names, then the one whose `extensions` match the most file names, then the default. Files
 sent to a `missing` folder fail until it exists. The default category is the download root on a new
-installation.
+installation. Everything but `GET` is session only.
 
 | Method | Path | Body | Response |
 |---|---|---|---|
 | GET | `/api/categories` | – | `{ categories: Category[], download_root: string }` |
-| POST | `/api/categories` | `{ name, path, extensions: string[], pattern?: string, is_default?: bool }` | `Category`. `400 INVALID_PATTERN` for an invalid rule (at most 500 characters) |
+| POST | `/api/categories` | `{ name, path, extensions: string[], pattern?: string, is_default?: bool }` | `Category`. `400 INVALID_PATTERN` for an invalid rule (at most 500 characters), `400 CONFIG_FOLDER` when the folder is Rustload's config folder or inside it |
 | PUT | `/api/categories/:id` | same as POST | `Category` |
 | DELETE | `/api/categories/:id` | – | `204`. `409 DEFAULT_CATEGORY` for the default one |
 | POST | `/api/categories/reorder` | `{ ids: number[] }` | `204` |
@@ -550,17 +559,22 @@ type RestoreSummary = {
   categories: number              // categories updated or created
   accounts: number                // accounts added
   packages: number                // packages added again (queue=true)
+  skipped: { key: string, value: string }[]   // settings of the backup that were not applied (see below)
   errors: string[]                // parts skipped, e.g. "account `x`: unknown provider `y`", "<package>: <error>"
 }
 ```
 
 Restore rules, applied in one database transaction (except the queue):
 
-- **Settings** are replaced. The current API key is kept when the backup has none.
-  `watch.category_id` is mapped to the restored category.
+- **Settings** are replaced. `watch.category_id` is mapped to the restored category. The current API
+  key is always kept. So are the settings that run programs or pass them files and options, when the
+  backup has another, non-empty value: `hooks.package_finished`, `hooks.package_failed`,
+  `media.ytdlp_path`, `media.ffmpeg_path`, `media.cookies_file` and `media.extra_args`. Those values
+  are returned in `skipped`, for the user to review and enter again.
 - **Categories** are matched by name (case-insensitive): matches keep their id and are updated, the
   others are created; categories missing from the backup are kept, after the restored ones. The
   backup's default category becomes the default (the current one stays if the backup has none).
+  Those whose folder is inside the config folder are left out and reported in `errors`.
 - **Accounts** are added unless an account of the same provider already exists with the same
   `api_key`, else the same `username` (ignoring case), else the same OAuth `client_id`
   (Real-Debrid), else the same other credentials once their tokens (`token`, `access_token`,
@@ -704,7 +718,8 @@ type Settings = {
   }
   clicknload: {
     enabled: boolean                // Click'n'Load v2 listener (RUSTLOAD_CNL_HOST / RUSTLOAD_CNL_PORT)
-    paused: boolean                 // add received packages paused (default true)
+    paused: boolean                 // add received packages paused (default true); their links are not
+                                    // contacted before the package is resumed (no name nor size)
   }
   notifications: {
     targets: NotificationTarget[]
