@@ -14,7 +14,8 @@ Microsoft when it is missing.
 
 ## Compiled into the binary, the web interface and the browser extension
 
-- **Rust crates**: about 270 crates, under permissive licenses only. Most are dual-licensed
+- **Rust crates**: about 285 crates, under permissive licenses only.
+  [QuickJS-NG](https://github.com/quickjs-ng/quickjs), which runs the plugins, comes with one of them. Most are dual-licensed
   "MIT OR Apache-2.0"; the others are under the MIT, Apache-2.0, ISC, BSD-3-Clause, Zlib,
   Unicode-3.0 and bzip2-1.0.6 licenses. Each crate and the license that applies are listed in
   [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md), generated from [`Cargo.lock`](Cargo.lock).
@@ -24,9 +25,11 @@ Microsoft when it is missing.
   Some icons are derived from **Feather**, copyright 2013-present Cole Bemis, MIT License. The
   license text is also reproduced at the top of [`extension/lib/icons.js`](extension/lib/icons.js).
 - **Archivo** typeface, copyright 2020 The Archivo Project Authors
-  (<https://github.com/Omnibus-Type/Archivo>). SIL Open Font License 1.1; the full text is also in
-  [`extension/fonts/OFL.txt`](extension/fonts/OFL.txt). The web interface embeds it through
-  [`@fontsource-variable/archivo`](https://fontsource.org/fonts/archivo).
+  (<https://github.com/Omnibus-Type/Archivo>). SIL Open Font License 1.1. The wordmark is drawn in it.
+- **Mona Sans** typeface, copyright 2022 The Mona Sans Project Authors
+  (<https://github.com/github/mona-sans>). SIL Open Font License 1.1, the full text is in
+  [`extension/fonts/OFL.txt`](extension/fonts/OFL.txt). The web interface embeds it through [`@fontsource-variable/mona-sans`](https://fontsource.org/fonts/mona-sans), and the
+  browser extension and the download page (`site/`) carry it.
 
 ## Shipped next to Rustload in the Docker image
 

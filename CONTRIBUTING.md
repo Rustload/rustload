@@ -35,6 +35,12 @@ pnpm lint      # Prettier + svelte-check
 pnpm build
 ```
 
+The [site](https://rustload.github.io/rustload/) is in `site/`: the download page, and the
+documentation built from the Markdown files of `docs/`, with their French version in `docs/fr/`. Change
+both: `docs/fr/configuration.md` has the same sections in the same order. A new section must be put on a
+page in `site/pages.mjs`. `cd site && pnpm install && pnpm build` writes it to `site/dist`
+and fails on a broken link.
+
 `cargo test` includes end-to-end tests of the transfer engine against a local HTTP server
 (multi-connection, servers without range support, connection limits, resume).
 
@@ -84,7 +90,7 @@ npx @tauri-apps/cli@2.12.3 build --bundles nsis --config '{"bundle":{"createUpda
 The release workflow signs the update files with the updater key (`TAURI_SIGNING_PRIVATE_KEY`
 secret); local installers skip them as above. To try an update, point a debug build at a local
 `latest.json` with `RUSTLOAD_UPDATE_URL=http://127.0.0.1:…/latest.json` (built by
-`.github/scripts/update_manifest.py` from signed files).
+`.github/scripts/release_files.py` from signed files).
 
 Its data lives in the system's app data folder (`%LOCALAPPDATA%\io.github.rustload`,
 `~/Library/Application Support/io.github.rustload`, `~/.local/share/io.github.rustload`): delete
@@ -100,8 +106,8 @@ hoster plugins. Please include unit tests for response parsing and error mapping
 
 ## Reporting bugs
 
-Open an issue with the Rustload version (*Settings › About*), how you run it (Docker, binary),
-what you expected and what happened. Logs help (*Logs › Download log file*) — check them for
+Open an issue with the Rustload version (*Settings › System*), how you run it (Docker, app, program),
+what you expected and what happened. Logs help (*Settings › System › Logs*) — check them for
 anything private first.
 
 Questions and ideas are welcome in [Discussions](https://github.com/rustload/rustload/discussions).

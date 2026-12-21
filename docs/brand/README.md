@@ -47,37 +47,29 @@ shadows or outlines, or set the name in another typeface as a logo.
 
 ## Colour
 
-Oxide and ember are the colours of rust and of hot iron; steel and aluminium carry everything
-else. In the interface, the signal colour (oxide in the light theme, ember in the dark one) only
-marks what is moving and the main action of a screen.
+Oxide and ember are the colours of rust and of hot iron: they belong to the logo, the icon and
+printed matter. The interface has [six looks of its own](../../web/DESIGN.md#six-looks), the first of
+which is rust; there, the colour only marks what is moving and the main action.
 
-| Name        | Hex       | Use                                                                 | Text on it        |
-| ----------- | --------- | ------------------------------------------------------------------- | ----------------- |
-| Oxide       | `#C24E1B` | Mark on light backgrounds, signal in the light theme, app icon tile | white (4.8:1)     |
-| Oxide deep  | `#A6420F` | Signal-coloured text on light backgrounds (5.7:1 on panels)         | white             |
-| Ember       | `#F27318` | Mark on dark backgrounds, signal in the dark theme                  | `#1F0F04` (6.4:1) |
-| Ember light | `#FF9150` | Signal-coloured text on dark backgrounds (6.4:1 on panels)          | `#1F0F04`         |
-| Steel       | `#1C242C` | Dark theme background, dark brand surfaces                          | `#E4E9ED`         |
-| Aluminium   | `#E8ECEF` | Light theme background                                              | `#18212A`         |
-| Ink         | `#18212A` | Text and the wordmark on light backgrounds                          | white             |
+| Name        | Hex       | Use                                         | Text on it        |
+| ----------- | --------- | ------------------------------------------- | ----------------- |
+| Oxide       | `#C24E1B` | Mark on light backgrounds, app icon tile    | white (4.8:1)     |
+| Oxide deep  | `#A6420F` | Coloured text on light backgrounds          | white             |
+| Ember       | `#F27318` | Mark on dark backgrounds                    | `#1F0F04` (6.4:1) |
+| Ember light | `#FF9150` | Coloured text on dark backgrounds           | `#1F0F04`         |
+| Steel       | `#1C242C` | Dark printed and shared surfaces            | `#E4E9ED`         |
+| Aluminium   | `#E8ECEF` | Light printed and shared surfaces           | `#18212A`         |
+| Ink         | `#18212A` | The wordmark on light backgrounds           | white             |
 
-Status colours, light / dark: completed `#1F8A5B` / `#45C08E`, failed `#C22F55` / `#F2738A`,
-remote work and focus `#2F6DB5` / `#79AEE9`, warning `#8A6400` / `#DCB862`. Failed is crimson
-rather than red so it never reads as oxide. The full token list lives in `web/src/app.css` and
-`web/DESIGN.md`.
+The colours of the interface, status colours included, are in `web/src/app.css` and
+[`web/DESIGN.md`](../../web/DESIGN.md).
 
 ## Typography
 
-[Archivo](https://github.com/Omnibus-Type/Archivo) (SIL Open Font License), self-hosted: its width
-axis gives each role its voice. Headings in the interface use the system face instead (Segoe UI,
-San Francisco, Roboto...).
-
-| Role                           | Width         | Weight             |
-| ------------------------------ | ------------- | ------------------ |
-| Wordmark                       | 125 %         | 800, tracking −1 % |
-| Text                           | 100 %         | 400–500            |
-| Figures (speeds, sizes, times) | 78 %, tabular | 400–500            |
-| Hero readout                   | 64 %, tabular | 300–500            |
+The wordmark is drawn in [Archivo](https://github.com/Omnibus-Type/Archivo), 125 % wide, weight 800.
+Everything else (interface, website) uses [Mona Sans](https://github.com/github/mona-sans), whose
+width axis gives figures their condensed voice. Both are under the SIL Open Font License and
+self-hosted.
 
 ## Voice
 
