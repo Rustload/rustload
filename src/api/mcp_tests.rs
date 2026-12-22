@@ -141,6 +141,8 @@ async fn follows_earlier_protocols() {
         let request = post(&api, &Value::Null).body(body);
         assert_eq!(answer(request).await.1["error"]["code"], code, "{body}");
     }
+    let request = post(&api, &json!({ "jsonrpc": "2.0", "id": 1, "method": "ping", "params": "x".repeat(1 << 20) }));
+    assert_eq!(answer(request).await.0, 413);
 }
 
 #[tokio::test]

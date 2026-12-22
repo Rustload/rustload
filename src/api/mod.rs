@@ -85,6 +85,8 @@ impl AppState {
 
 /// Largest body accepted by `/api/auth/*`: anyone can send one, and it holds a name and a password.
 const MAX_AUTH_BODY: usize = 16 * 1024;
+/// Largest message of an AI assistant: once read, JSON takes many times its size in memory.
+const MAX_MCP_BODY: usize = 1024 * 1024;
 
 pub fn router(state: AppState) -> Router {
     let auth_body = DefaultBodyLimit::max(MAX_AUTH_BODY);
@@ -164,7 +166,7 @@ pub fn router(state: AppState) -> Router {
         .merge(api)
         .nest("/api/v2", arr::router(state.clone()))
         .route("/metrics", get(monitoring::metrics))
-        .route("/mcp", post(mcp::handle).fallback(mcp::method_not_allowed))
+        .route("/mcp", post(mcp::handle).fallback(mcp::method_not_allowed).layer(DefaultBodyLimit::max(MAX_MCP_BODY)))
         .fallback(crate::web::serve)
         .layer(middleware::from_fn_with_state(state.clone(), client::guard_host))
         .layer(DefaultBodyLimit::max(32 * 1024 * 1024))
