@@ -77,7 +77,7 @@
 </script>
 
 {#snippet skipped(link: GrabbedLink)}
-  {@const reason = adding.reason(link)}
+  {const reason = $derived(adding.reason(link))}
   {#if reason}
     <span class={adding.skipped(link) ? 'text-fg' : ''}>{why(link, reason)}</span>
     {#if adding.skipped(link)}

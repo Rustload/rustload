@@ -64,7 +64,7 @@ impl Server {
         for note in notes {
             tracing::info!("{note}");
         }
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         tracing::info!("Rustload {} starting", env!("CARGO_PKG_VERSION"));
 
         let listener = api::bind(config.bind).await?;

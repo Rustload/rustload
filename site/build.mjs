@@ -148,8 +148,8 @@ marked.use({
   },
 })
 
-// The site follows the main branch: until the release, it is ahead of the version people download.
-const ahead = /^## \[Unreleased\]\s+(?!## )\S/m.test(read('CHANGELOG.md'))
+// The site follows the main branch: once something is added there, it is ahead of the version people download.
+const ahead = /^## \[Unreleased\]\s+(?:(?!## ).*\n)*?### Added/m.test(read('CHANGELOG.md'))
 const version = read('Cargo.toml').match(/^version = "(.+)"/m)[1]
 const notice = (lang) => (ahead ? `<p class="notice">${words[lang].ahead.replace('{version}', version)}</p>` : '')
 

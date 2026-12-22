@@ -38,7 +38,7 @@ Rustload runs these programs as separate processes; they are not linked into it.
 | Component                                                                       | License                                                                                                                                                                      |
 | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [7-Zip](https://www.7-zip.org) 26.06 (`7zz`, official static build)             | GNU LGPL 2.1 or later, with parts under the BSD 3-clause license, and the unRAR license restriction: the RAR code may only be used to decompress RAR archives, not to create them |
-| [yt-dlp](https://github.com/yt-dlp/yt-dlp) 2026.08.19 (official standalone build) | The Unlicense. The standalone build bundles Python and other components under their own licenses, listed in yt-dlp's [THIRD_PARTY_LICENSES.txt](https://github.com/yt-dlp/yt-dlp/blob/2026.08.19/THIRD_PARTY_LICENSES.txt) |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp) 2026.12.12 (official standalone build) | The Unlicense. The standalone build bundles Python and other components under their own licenses, listed in yt-dlp's [THIRD_PARTY_LICENSES.txt](https://github.com/yt-dlp/yt-dlp/blob/2026.12.12/THIRD_PARTY_LICENSES.txt) |
 | [FFmpeg](https://ffmpeg.org), Alpine Linux package                              | GNU GPL version 3 or later: Alpine builds it with `--enable-gpl --enable-version3` and GPL libraries such as x264, x265 and Xvid                                          |
 | [QuickJS](https://bellard.org/quickjs/), Alpine Linux package                   | MIT                                                                                                                                                                          |
 | [tini](https://github.com/krallin/tini), Alpine Linux package                   | MIT                                                                                                                                                                          |
@@ -60,15 +60,15 @@ separate processes.
 The programs above under the GNU GPL or LGPL come with their source code:
 
 - **Alpine Linux packages** (FFmpeg, BusyBox, the codec libraries...): the image is based on Alpine
-  Linux 3.24. The build recipes are in the
-  [aports repository, branch `3.24-stable`](https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.24-stable)
-  (for example [`community/ffmpeg/APKBUILD`](https://gitlab.alpinelinux.org/alpine/aports/-/blob/3.24-stable/community/ffmpeg/APKBUILD)),
+  Linux 3.25. The build recipes are in the
+  [aports repository, branch `3.25-stable`](https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.25-stable)
+  (for example [`community/ffmpeg/APKBUILD`](https://gitlab.alpinelinux.org/alpine/aports/-/blob/3.25-stable/community/ffmpeg/APKBUILD)),
   and the corresponding source archives on the
-  [Alpine distfiles mirror](https://distfiles.alpinelinux.org/distfiles/v3.24/).
+  [Alpine distfiles mirror](https://distfiles.alpinelinux.org/distfiles/v3.25/).
 - **7-Zip 26.06**:
   [`7z2606-src.tar.xz`](https://github.com/ip7z/7zip/releases/download/26.06/7z2606-src.tar.xz).
 - **FFmpeg builds installed on Windows**: the sources and build scripts are linked from
   <https://github.com/yt-dlp/FFmpeg-Builds>.
-- **yt-dlp**: <https://github.com/yt-dlp/yt-dlp/tree/2026.08.19>.
+- **yt-dlp**: <https://github.com/yt-dlp/yt-dlp/tree/2026.12.12>.
 
 If a link no longer works, open an issue and we will provide the source code.

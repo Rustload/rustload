@@ -8,20 +8,20 @@
 # downloaded tools to a version and a checksum.
 
 # --- Web interface -----------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS web
+FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS web
 WORKDIR /web
-RUN npm install --global pnpm@10.33.0
+RUN npm install --global pnpm@12.30.1
 COPY web/package.json web/pnpm-lock.yaml ./
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
 COPY web/ ./
 RUN pnpm build
 
 # --- Static binary (musl) ----------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM rust:1-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS build
+FROM --platform=$BUILDPLATFORM rust:1-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS build
 RUN apt-get update \
  && apt-get install -y --no-install-recommends python3-pip \
  && rm -rf /var/lib/apt/lists/* \
- && pip3 install --break-system-packages --no-cache-dir ziglang==0.16.0 cargo-zigbuild==0.23.4 \
+ && pip3 install --break-system-packages --no-cache-dir ziglang==0.17.1 cargo-zigbuild==0.25.1 \
  && rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
@@ -45,7 +45,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,id=rustload-cargo-regist
 # --- 7-Zip ------------------------------------------------------------------------------------
 # Official static build, from the GitHub releases 7-zip.org links to: distribution packages are
 # compiled without the RAR codec.
-FROM --platform=$BUILDPLATFORM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS sevenzip
+FROM --platform=$BUILDPLATFORM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS sevenzip
 ARG TARGETARCH
 ARG SEVENZIP_VERSION=26.06
 ARG SEVENZIP_SHA256_AMD64=2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e
@@ -65,11 +65,11 @@ RUN apk add --no-cache curl xz \
 # --- yt-dlp -----------------------------------------------------------------------------------
 # Official standalone musl build (needs only musl and zlib). Media sites change often: the copy
 # installed from Settings > Video sites into /config/bin takes precedence and is kept up to date.
-FROM --platform=$BUILDPLATFORM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS ytdlp
+FROM --platform=$BUILDPLATFORM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS ytdlp
 ARG TARGETARCH
-ARG YTDLP_VERSION=2026.08.19
-ARG YTDLP_SHA256_AMD64=f3dec9cfeaf304cec98290fe41c6ad465d4b747d302473559643e7af24929722
-ARG YTDLP_SHA256_ARM64=17b164c4d258be92bb1ad146cb7c336b783aedb380814aabbcb7d52937f77e57
+ARG YTDLP_VERSION=2026.12.12
+ARG YTDLP_SHA256_AMD64=ef3fa2279d4376927febe79aecae088d51b5ee45497c026f7cde650d3f0afbdc
+ARG YTDLP_SHA256_ARM64=d9378bb91b2c318c166a5779cddc18a2e388652d8153d651726153e2635cbc7e
 RUN apk add --no-cache curl \
  && case "$TARGETARCH" in \
       amd64) asset=yt-dlp_musllinux; sum="$YTDLP_SHA256_AMD64" ;; \
@@ -81,7 +81,7 @@ RUN apk add --no-cache curl \
  && install -m 755 /tmp/yt-dlp /yt-dlp
 
 # --- Runtime -----------------------------------------------------------------------------------
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 LABEL org.opencontainers.image.title="Rustload" \
       org.opencontainers.image.description="Fast, lightweight, self-hosted download manager with debrid support" \
       org.opencontainers.image.url="https://github.com/rustload/rustload" \

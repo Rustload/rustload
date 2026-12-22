@@ -40,7 +40,7 @@
 
 <!-- The list of the system, under what looks like a tab. -->
 {#snippet menu(items: NavItem[], text: string)}
-  {@const current = items.find((entry) => entry.active)}
+  {const current = $derived(items.find((entry) => entry.active))}
   <li class="relative min-w-0 {tabClass(!!current)} focus-within:outline-2 focus-within:-outline-offset-2">
     {#if current}{@render label(current)}{:else}{text}{/if}
     <ChevronDown size={16} class="shrink-0" aria-hidden="true" />

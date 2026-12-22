@@ -124,9 +124,10 @@ cd extension && zip -r -X ../rustload-extension.zip . -x 'README*'
 ```
 
 (Avoid Windows PowerShell 5's `Compress-Archive`: it writes `\` in paths, which Firefox rejects.)
-`npx web-ext lint --self-hosted --source-dir extension` checks the extension against Firefox's rules; its only
-expected warning is that Firefox ignores `background.service_worker` (it uses
-`background.scripts`, declared next to it).
+`npx web-ext lint --self-hosted --source-dir extension` checks the extension against Firefox's rules. Three
+warnings are expected: Firefox ignores `background.service_worker` (it uses `background.scripts`, declared next to
+it), and `data_collection_permissions` is newer than the oldest Firefox supported, on desktop and on Android (older
+versions ignore it).
 
 ## Development
 

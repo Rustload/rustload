@@ -17,7 +17,7 @@
   aria-live="polite"
 >
   {#each toasts.items as toast (toast.id)}
-    {@const Icon = icons[toast.level]}
+    {const Icon = $derived(icons[toast.level])}
     <div
       role={toast.level === 'error' ? 'alert' : 'status'}
       class="toast pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-panel border border-line bg-raised

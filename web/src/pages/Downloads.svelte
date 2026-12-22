@@ -66,11 +66,9 @@
       { rootMargin: '400px' },
     )
     observer.observe(node)
-    return {
-      destroy() {
-        observer.disconnect()
-        endInView = false
-      },
+    return () => {
+      observer.disconnect()
+      endInView = false
     }
   }
 
@@ -217,7 +215,7 @@
             {#each done as pkg (pkg.id)}<ListRow {pkg} kind="done" />{/each}
           </ul>
           {#if wholeList && history.more}
-            <div use:atEnd class="grid h-14 place-items-center text-fg-faint"><Spinner size={16} /></div>
+            <div {@attach atEnd} class="grid h-14 place-items-center text-fg-faint"><Spinner size={16} /></div>
           {:else if history.total > done.length}
             <a
               href={router.href(filterPath('done'))}
