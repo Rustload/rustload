@@ -84,7 +84,7 @@ the interface from `web/dist`, so build that first. On Linux it needs the WebKit
 ```sh
 cd web && pnpm build && cd ../desktop
 cargo run                                         # the app, with a console for its logs
-npx @tauri-apps/cli@2.12.3 build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
+npx @tauri-apps/cli@2.13.1 build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
 ```
 
 The release workflow signs the update files with the updater key (`TAURI_SIGNING_PRIVATE_KEY`

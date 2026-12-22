@@ -86,7 +86,7 @@ de `web/dist` : construisez-la d’abord. Sous Linux, il lui faut les en-têtes
 ```sh
 cd web && pnpm build && cd ../desktop
 cargo run                                         # l’app, avec une console pour son journal
-npx @tauri-apps/cli@2.12.3 build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
+npx @tauri-apps/cli@2.13.1 build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
 ```
 
 La publication signe les fichiers de mise à jour avec la clé dédiée (secret `TAURI_SIGNING_PRIVATE_KEY`) ; un

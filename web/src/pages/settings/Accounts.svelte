@@ -70,7 +70,7 @@
   {:else}
     <ul class="divide-y divide-line">
       {#each accounts.list as account, i (account.id)}
-        {@const provider = accounts.providerName(account.provider)}
+        {const provider = $derived(accounts.providerName(account.provider))}
         <li class="flex items-start gap-3 py-3.5 pr-3 pl-5 {account.enabled ? '' : 'opacity-70'}">
           <ProviderMark name={provider} />
           <div class="min-w-0 flex-1">

@@ -68,7 +68,7 @@
   <!-- Hover details only enhance: every value is also in the table view of the page. -->
   <svg {width} {height} role="img" aria-label={label} class="block overflow-visible">
     {#each [0, 0.5, 1] as fraction (fraction)}
-      {@const lineY = y(max * fraction)}
+      {const lineY = $derived(y(max * fraction))}
       <line
         x1="0"
         x2={plotWidth}
@@ -82,7 +82,7 @@
     {/each}
 
     {#each columns as column, i (i)}
-      {@const x = i * slot + (slot - barWidth) / 2}
+      {const x = $derived(i * slot + (slot - barWidth) / 2)}
       <path
         d={columnPath(x, column.value)}
         fill={column.live ? 'var(--flow)' : active === i ? 'var(--fg)' : 'var(--fg-faint)'}

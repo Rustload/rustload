@@ -98,8 +98,8 @@
 {#snippet list(items: DiagnosticCheck[])}
   <ul class="divide-y divide-line">
     {#each items as check (check.id)}
-      {@const Icon = ICONS[check.status]}
-      {@const tone = toneText[checkTone[check.status]]}
+      {const Icon = $derived(ICONS[check.status])}
+      {const tone = $derived(toneText[checkTone[check.status]])}
       <li class="flex gap-3 py-2.5">
         <Icon size={16} class="mt-0.5 shrink-0 {tone}" aria-label={t(`settings.system.status.${check.status}`)} />
         <div class="min-w-0 flex-1">
