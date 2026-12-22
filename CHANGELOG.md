@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows
   stay in its middle, and the columns of the list spread out instead of gathering at the right edge.
 - Every dependency is up to date. The Docker image moves to Alpine 3.25 and yt-dlp 2026.12.12.
 - HTTPS connections prefer a post-quantum key exchange when the other side offers one.
+- *Settings › System* has a link to support the project.
 
 ## [2.0.0] - 2026-12-22
 

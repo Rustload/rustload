@@ -805,6 +805,7 @@ export const fr: Messages = {
       docs: 'Documentation',
       source: 'Code source',
       issues: 'Signaler un problème',
+      support: 'Soutenir le projet',
       license: 'Publié sous licence MIT.',
       title: 'À propos',
     },

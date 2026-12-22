@@ -782,6 +782,7 @@ export const en = {
       docs: 'Documentation',
       source: 'Source code',
       issues: 'Report a problem',
+      support: 'Support the project',
       license: 'Released under the MIT license.',
       title: 'About',
     },

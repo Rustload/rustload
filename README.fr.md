@@ -122,4 +122,6 @@ Il est écrit en Rust : un seul petit fichier, environ 20 Mo de mémoire. Les h�
 
 **[Documentation](https://rustload.github.io/rustload/docs/fr/)**, avec une recherche, ou ici : [Réglages](docs/fr/configuration.md) · [Extension de navigateur](extension/README.fr.md) · [Plugins](docs/fr/plugins.md) · [Sonarr et Radarr](docs/fr/sonarr-radarr.md) · [API](docs/fr/API.md) · [Architecture](docs/fr/architecture.md) · [Contribuer](CONTRIBUTING.fr.md) · [Journal des changements](CHANGELOG.md)
 
+Rustload est gratuit, sans pub ni version payante. S’il vous rend service, vous pouvez [soutenir le projet](https://ko-fi.com/xfrg73).
+
 <sub>Rustload télécharge ce que vous lui demandez, depuis des services auxquels vous avez accès : respectez le droit d’auteur et leurs conditions d’utilisation. Il n’héberge aucun contenu et n’est affilié ni aux services avec lesquels il fonctionne, ni au Rust Project, ni à la Rust Foundation. Code sous [licence MIT](LICENSE) ; le nom et le logo suivent la [charte](docs/brand/README.md), et les travaux tiers inclus sont listés dans [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).</sub>
