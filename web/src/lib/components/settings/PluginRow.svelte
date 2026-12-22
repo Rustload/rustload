@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { api, type Plugin, type PluginSetting } from '$lib/api'
-  import { hasMessage, t } from '$lib/i18n/index.svelte'
+  import { inLanguage, t } from '$lib/i18n/index.svelte'
   import { say } from '$lib/i18n/server.svelte'
   import { errorMessage } from '$lib/stores/toasts.svelte'
   import { ui } from '$lib/stores/ui.svelte'
@@ -13,11 +13,20 @@
   import Toggle from '../ui/Toggle.svelte'
   import ServiceRow from './ServiceRow.svelte'
 
-  let { plugin, onchange }: { plugin: Plugin; onchange: () => Promise<void> } = $props()
+  type Props = {
+    plugin: Plugin
+    /** Just picked: its settings are what comes next. */
+    picked?: boolean
+    /** The newer version of the catalogue. */
+    update?: string | null
+    onchange: () => Promise<void>
+    onremove?: () => void
+  }
+  let { plugin, picked = false, update = null, onchange, onremove }: Props = $props()
 
   type Value = string | boolean
 
-  let open = $state(false)
+  let open = $state(untrack(() => picked && plugin.settings.length > 0))
   let busy = $state(false)
   let result = $state<{ ok: boolean; text: string } | null>(null)
   /** What the user typed; a secret starts empty and is only sent when filled in. */
@@ -29,11 +38,7 @@
     )
   }
 
-  /** The plugins shipped with Rustload speak the user's language; others keep their own words. */
-  function text(key: string, fallback: string): string {
-    return plugin.builtin && hasMessage(key) ? t(key) : fallback
-  }
-
+  const name = $derived(inLanguage(plugin.name))
   const missing = $derived(plugin.settings.some((s) => s.required && !s.set && !String(values[s.key]).trim()))
 
   const problem = $derived(plugin.error ?? (plugin.enabled && !result ? plugin.last_error : null))
@@ -74,7 +79,7 @@
 
   async function remove() {
     const { confirmed } = await ui.confirm({
-      title: t('settings.plugins.removeTitle', { name: plugin.name }),
+      title: t('settings.plugins.removeTitle', { name }),
       body: t('settings.plugins.removeBody'),
       confirmLabel: t('common.remove'),
       danger: true,
@@ -82,6 +87,7 @@
     if (confirmed)
       await run(async () => {
         await api.plugins.remove(plugin.id)
+        onremove?.()
         await onchange()
       })
   }
@@ -91,9 +97,16 @@
     return run(async () => {
       await save({ enabled: true })
       if (!plugin.capabilities.includes('test')) return
-      const { message } = await api.plugins.test(plugin.id)
-      const name = /^Connected to (.+)$/.exec(message)?.[1]
-      return name && plugin.builtin ? t('settings.plugins.connectedTo', { name }) : message
+      return say((await api.plugins.test(plugin.id)).message)
+    })
+  }
+
+  /** The new version keeps the settings, and stays on. */
+  function upgrade() {
+    return run(async () => {
+      await api.plugins.install({ catalog: plugin.id })
+      await onchange()
+      return t('settings.plugins.updated', { name })
     })
   }
 </script>
@@ -102,14 +115,14 @@
   {#if setting.type === 'toggle'}
     <Toggle
       checked={Boolean(values[setting.key])}
-      label={text(`settings.plugins.fields.${setting.key}`, setting.label)}
-      hint={setting.help ?? undefined}
+      label={inLanguage(setting.label)}
+      hint={setting.help ? inLanguage(setting.help) : undefined}
       onchange={(on) => (values[setting.key] = on)}
     />
   {:else}
     <Field
-      label={text(`settings.plugins.fields.${setting.key}`, setting.label)}
-      hint={text(`settings.plugins.hints.${setting.type === 'secret' ? plugin.id : setting.key}`, setting.help ?? '')}
+      label={inLanguage(setting.label)}
+      hint={setting.help ? inLanguage(setting.help) : undefined}
       optional={!setting.required}
     >
       {#snippet children({ id, describedBy })}
@@ -117,7 +130,7 @@
           <Select
             {id}
             value={String(values[setting.key])}
-            options={setting.options}
+            options={setting.options.map((o) => ({ value: o.value, label: inLanguage(o.label) }))}
             onchange={(value) => (values[setting.key] = value)}
           />
         {:else}
@@ -138,11 +151,12 @@
 {/snippet}
 
 <ServiceRow
-  title={plugin.name}
-  description={text(`settings.plugins.known.${plugin.id}`, plugin.description)}
+  rowId={`plugin-${plugin.id}`}
+  title={name}
+  description={inLanguage(plugin.description)}
   bind:enabled={() => plugin.enabled, (on) => void toggle(on)}
   bind:open
-  configurable={plugin.settings.length > 0 || !plugin.builtin}
+  configurable
   error={problem && say(problem)}
   disabled={!!plugin.error}
 >
@@ -165,12 +179,15 @@
           {t('settings.plugins.connect')}
         </Button>
       {/if}
-      {#if !plugin.builtin}
-        <Button onclick={remove}>{t('common.remove')}</Button>
-      {/if}
+      <Button onclick={remove}>{t('common.remove')}</Button>
     </div>
   </form>
   {#snippet footer()}
+    {#if update}
+      <div class="mt-3">
+        <Button size="sm" loading={busy} onclick={upgrade}>{t('settings.plugins.update', { version: update })}</Button>
+      </div>
+    {/if}
     {#if result}
       <div class="mt-3"><Alert tone={result.ok ? 'ok' : 'bad'}>{result.text}</Alert></div>
     {/if}

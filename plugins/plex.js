@@ -4,25 +4,40 @@
 export default {
   id: 'plex',
   name: 'Plex',
-  description: 'Adds finished downloads to your Plex library right away.',
-  version: '1.0.0',
+  description: {
+    en: 'New files appear in your Plex library right away.',
+    fr: 'Les nouveaux fichiers apparaissent aussitôt dans votre médiathèque Plex.',
+  },
+  version: '1.1.0',
   author: 'Rustload',
   homepage: 'https://www.plex.tv',
   settings: [
-    { key: 'url', label: 'Server address', type: 'url', placeholder: 'http://192.168.1.10:32400', required: true },
+    {
+      key: 'url',
+      label: { en: 'Server address', fr: 'Adresse du serveur' },
+      type: 'url',
+      placeholder: 'http://192.168.1.10:32400',
+      required: true,
+    },
     {
       key: 'token',
-      label: 'Token',
+      label: { en: 'Plex token', fr: 'Jeton Plex' },
       type: 'secret',
       required: true,
-      help: 'X-Plex-Token, see support.plex.tv › Finding an authentication token',
+      help: {
+        en: 'Plex explains where to find it: support.plex.tv, “Finding an authentication token”',
+        fr: 'Plex explique où le trouver : support.plex.tv, « Finding an authentication token »',
+      },
     },
     {
       key: 'paths',
-      label: 'Path mapping',
+      label: { en: 'Path mapping', fr: 'Correspondance des chemins' },
       type: 'text',
       placeholder: '/downloads = /media',
-      help: 'Only when Plex sees the downloads under another path (containers). Separate several with ;',
+      help: {
+        en: 'Only when Plex sees the downloads under another path (containers). Separate several with ;',
+        fr: 'Seulement si Plex voit les téléchargements ailleurs, dans un autre conteneur par exemple. Séparez-en plusieurs par ;',
+      },
     },
   ],
   // Packages finishing within these seconds are announced together.

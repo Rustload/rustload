@@ -103,7 +103,7 @@
 {/snippet}
 
 <div class="px-5 pt-5 sm:px-6">
-  <div class="flex items-start gap-2">
+  <div class="flex items-start gap-1">
     <textarea
       value={pkg.name}
       rows={1}

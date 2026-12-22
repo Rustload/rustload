@@ -1,6 +1,10 @@
 //! The description a plugin exports, and the values the user gave to its settings.
 
-use std::{collections::HashSet, sync::LazyLock};
+use std::{
+    collections::{BTreeMap, HashSet},
+    fmt,
+    sync::LazyLock,
+};
 
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -15,12 +19,39 @@ pub type Values = Map<String, Value>;
 /// Longest value of a setting.
 const MAX_VALUE: usize = 4096;
 
+/// A text for the user: one for everybody, or one per language (`{ en: '…', fr: '…' }`), chosen by
+/// the interface.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(untagged)]
+pub enum Text {
+    Plain(String),
+    Translated(BTreeMap<String, String>),
+}
+
+impl Default for Text {
+    fn default() -> Self {
+        Self::Plain(String::new())
+    }
+}
+
+/// In English, or the first language there is.
+impl fmt::Display for Text {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Plain(text) => text,
+            Self::Translated(texts) => {
+                texts.get("en").or_else(|| texts.values().next()).map(String::as_str).unwrap_or_default()
+            }
+        })
+    }
+}
+
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct Manifest {
     pub id: String,
-    pub name: String,
-    pub description: String,
+    pub name: Text,
+    pub description: Text,
     pub version: String,
     pub author: Option<String>,
     pub homepage: Option<String>,
@@ -37,11 +68,11 @@ pub struct Manifest {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Setting {
     pub key: String,
-    pub label: String,
+    pub label: Text,
     #[serde(rename = "type")]
     pub kind: Kind,
     pub placeholder: Option<String>,
-    pub help: Option<String>,
+    pub help: Option<Text>,
     #[serde(default)]
     pub required: bool,
     #[serde(default)]
@@ -63,7 +94,7 @@ pub enum Kind {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Choice {
     pub value: String,
-    pub label: String,
+    pub label: Text,
 }
 
 pub fn is_valid_id(id: &str) -> bool {
@@ -82,7 +113,7 @@ impl Manifest {
         if !is_valid_id(&self.id) {
             return Err("`id` must be made of lowercase letters, digits and dashes (40 at most)".into());
         }
-        if self.name.trim().is_empty() {
+        if self.name.to_string().trim().is_empty() {
             return Err("`name` is missing".into());
         }
         if self.homepage.as_ref().is_some_and(|page| !page.starts_with("https://") && !page.starts_with("http://")) {

@@ -139,6 +139,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/accounts/device/{provider}/start", post(accounts::device_start))
         .route("/api/accounts/device/{provider}/poll", post(accounts::device_poll))
         .route("/api/plugins", get(plugins::list).post(plugins::install))
+        .route("/api/plugin-catalog", get(plugins::catalog))
         .route("/api/plugins/{id}", put(plugins::update).delete(plugins::remove))
         .route("/api/plugins/{id}/test", post(plugins::test))
         .route("/api/settings", get(settings::get).put(settings::replace))

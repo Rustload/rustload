@@ -137,20 +137,25 @@ async fn contacts_only_its_hosts() {
 
 // ----- plugins of an engine ---------------------------------------------------------------------
 
-async fn enable(engine: &Engine, id: &str, settings: Value) -> Result<Entry, PluginError> {
+pub(super) async fn enable(engine: &Engine, id: &str, settings: Value) -> Result<Entry, PluginError> {
     let settings = settings.as_object().unwrap().clone();
     engine.plugins.update(id, Update { enabled: Some(true), settings }).await
 }
 
 /// A server recording requests as `METHOD /path?query auth body`.
 #[derive(Clone, Default)]
-struct Recorder(Arc<Mutex<Vec<String>>>);
+pub(super) struct Recorder(Arc<Mutex<Vec<String>>>);
 
 impl Recorder {
-    async fn serve(&self, answer: impl Fn(&Method, &str) -> Response + Clone + Send + Sync + 'static) -> SocketAddr {
+    pub(super) async fn serve(
+        &self,
+        answer: impl Fn(&Method, &str) -> Response + Clone + Send + Sync + 'static,
+    ) -> SocketAddr {
         let requests = self.0.clone();
         let handler = move |method: Method, uri: Uri, headers: HeaderMap, body: Bytes| async move {
-            let auth = ["authorization", "x-emby-token", "x-plex-token"].iter().find_map(|name| headers.get(*name));
+            let auth = ["authorization", "x-emby-token", "x-plex-token", "x-api-key", "x-nd-authorization"]
+                .iter()
+                .find_map(|name| headers.get(*name));
             let auth = auth.map_or("-", |value| value.to_str().unwrap());
             let line = format!("{method} {uri} {auth} {}", String::from_utf8_lossy(&body));
             requests.lock().unwrap().push(line.trim().to_owned());
@@ -159,7 +164,7 @@ impl Recorder {
         testing::spawn(Router::new().fallback(handler)).await
     }
 
-    fn take(&self) -> Vec<String> {
+    pub(super) fn take(&self) -> Vec<String> {
         std::mem::take(&mut *self.0.lock().unwrap())
     }
 
@@ -396,12 +401,12 @@ fn only_addresses_typed_by_the_user_open_the_local_network() {
 // ----- built-in plugins -------------------------------------------------------------------------
 
 /// Calls `onFinished` of a built-in plugin without waiting for its batch.
-async fn announce(engine: &Engine, id: &str, dirs: &[&str]) {
+pub(super) async fn announce(engine: &Engine, id: &str, dirs: &[&str]) {
     let files = json!([{ "name": "a.mkv" }]);
     announce_packages(engine, id, dirs.iter().map(|dir| json!({ "dir": dir, "files": files })).collect()).await;
 }
 
-async fn announce_packages(engine: &Engine, id: &str, packages: Vec<Value>) {
+pub(super) async fn announce_packages(engine: &Engine, id: &str, packages: Vec<Value>) {
     let entry = engine.plugins.get(id).unwrap();
     let plugin = entry.prepare(entry.active().unwrap());
     let args = vec![packages[0].clone()];

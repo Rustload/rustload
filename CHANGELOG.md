@@ -17,6 +17,10 @@ All notable changes to this project are documented here. The format follows
 - AI assistants: Claude and others can follow your downloads, add links, pause, rename and move, through a
   built-in MCP server. Off by default, with the API key, and nothing can be deleted from there. See
   [docs/configuration.md](docs/configuration.md#ai-assistants).
+- A catalogue of plugins, installed and updated in one click: Audiobookshelf, Kavita, Komga, Navidrome, Home
+  Assistant and a folder per month join Jellyfin, Emby and Plex, which wait there until you want them.
+  New ones will not need a new version of Rustload. See [docs/plugins.md](docs/plugins.md#the-catalogue).
+- Plugins can give their texts in several languages.
 
 ### Changed
 

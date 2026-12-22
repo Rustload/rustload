@@ -160,6 +160,11 @@ export const phrases: Record<string, string> = {
   'the package still has files to download': 'il reste des fichiers à télécharger',
 
   // ---- plugins ----
+  'Connected to {}': 'Connecté à {}',
+  '{} refused the key': '{} a refusé la clé',
+  '{} refused the password': '{} a refusé le mot de passe',
+  '{} needs the key of an administrator': 'il faut à {} la clé d’un administrateur',
+  '{} needs the account of an administrator': 'il faut à {} le compte d’un administrateur',
   '{} refused the API key': '{} a refusé la clé d’API',
   '{} refused the token': '{} a refusé le jeton',
   'cannot reach {}: {}': '{} est injoignable : {}',
@@ -168,6 +173,9 @@ export const phrases: Record<string, string> = {
   'cannot download the plugin: {}': 'impossible de télécharger le plugin : {}',
   'this is a web page, use the address of the file itself (on GitHub: Raw)':
     'c’est une page web : utilisez l’adresse du fichier lui-même (sur GitHub : Raw)',
+  'the catalogue is unavailable: {}': 'le catalogue est injoignable : {}',
+  'the file of {} is not the expected one, try again in a few minutes':
+    'le fichier de {} n’est pas celui attendu, réessayez dans quelques minutes',
   'the plugin has no `export default { … }`': 'le plugin n’a pas de `export default { … }`',
   '{} is a built-in plugin': '{} est un plugin déjà inclus',
 

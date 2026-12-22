@@ -1,28 +1,66 @@
 # Plugins
 
 Un plugin est un fichier JavaScript que Rustload lance quand il se passe quelque chose : un téléchargement
-est fini, un téléchargement a besoin d’un dossier, un lien a besoin de quelqu’un pour l’ouvrir. Trois sont
-déjà là et ne demandent qu’une adresse et une clé : **Jellyfin**, **Emby** et **Plex**, qui ajoutent aussitôt
-les téléchargements finis à votre médiathèque.
+est fini, un téléchargement a besoin d’un dossier, un lien a besoin de quelqu’un pour l’ouvrir. Le catalogue
+installe les plus courants en un clic, et quelques lignes suffisent pour écrire le vôtre.
 
+- [Le catalogue](#le-catalogue)
 - [Actualiser sa médiathèque](#actualiser-sa-médiathèque)
+- [Home Assistant](#home-assistant)
 - [Écrire un plugin en 5 minutes](#écrire-un-plugin-en-5-minutes)
 - [Référence](#référence)
 - [Exemples](#exemples)
 - [Sécurité et limites](#sécurité-et-limites)
+- [Proposer un plugin pour le catalogue](#proposer-un-plugin-pour-le-catalogue)
+
+## Le catalogue
+
+*Paramètres › Plugins* propose les plugins écrits et vérifiés par le projet Rustload :
+
+| Plugin | |
+|---|---|
+| Jellyfin, Emby, Plex | Les nouveaux fichiers apparaissent aussitôt dans votre médiathèque |
+| Audiobookshelf | Les nouveaux livres audio et podcasts apparaissent aussitôt |
+| Kavita, Komga | Les nouvelles BD, mangas et livres apparaissent aussitôt |
+| Navidrome | La nouvelle musique apparaît aussitôt |
+| Home Assistant | Déclenche vos automatisations quand un téléchargement est fini ou a échoué |
+| Par mois | Range les téléchargements dans un dossier par mois |
+
+*Installer* le met dans votre liste et ouvre ses réglages, s’il en a. Quand une nouvelle version sort, un
+bouton la propose au même endroit : vos réglages sont gardés. *Retirer* oublie le plugin et ses réglages.
+
+La liste est lue dans le dépôt GitHub de Rustload quand la page s’ouvre, et le fichier d’un plugin quand vous
+l’installez. Jellyfin, Emby et Plex sont fournis avec Rustload et ne demandent pas d’accès à internet.
 
 ## Actualiser sa médiathèque
 
-Dans *Paramètres › Plugins*, activez Jellyfin, Emby ou Plex, saisissez l’adresse du serveur et sa clé, puis
-cliquez sur *Enregistrer et tester*.
+Installez le plugin de votre serveur, saisissez son adresse et sa clé, puis cliquez sur *Enregistrer et
+tester*.
 
-- Seul le dossier du téléchargement est analysé quand il se trouve dans une bibliothèque du serveur.
-- S’il n’y est pas, toute la médiathèque est analysée, mais seulement si le téléchargement contient de la
-  vidéo, de l’audio ou un livre.
-- **Avec Docker**, le serveur multimédia voit souvent les fichiers sous un autre chemin : indiquez-le dans
+- Seul le dossier du téléchargement, ou la bibliothèque où il se trouve, est analysé.
+- Quand Jellyfin, Emby ou Plex ne l’ont dans aucune bibliothèque, tout est analysé, mais seulement si le
+  téléchargement contient de la vidéo, de l’audio ou un livre. Les autres l’écrivent dans le journal et
+  n’analysent rien.
+- **Avec Docker**, le serveur voit souvent les fichiers sous un autre chemin : indiquez-le dans
   *Correspondance des chemins*, par exemple `/downloads = /media`. Séparez-en plusieurs par `;`.
+- Audiobookshelf, Kavita, Komga et Navidrome ne laissent qu’un administrateur lancer une analyse.
 - Les téléchargements de Sonarr et Radarr sont laissés de côté : ces applications déplacent leurs fichiers et
   préviennent elles-mêmes le serveur.
+
+## Home Assistant
+
+Le plugin déclenche l’événement `rustload_finished` ou `rustload_failed`, avec `name`, `folder`, `dir`,
+`size`, `error` et `files`. Servez-vous-en comme déclencheur d’une automatisation :
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: rustload_finished
+actions:
+  - action: notify.notify
+    data:
+      message: "{{ trigger.event.data.name }} est prêt"
+```
 
 ## Écrire un plugin en 5 minutes
 
@@ -76,7 +114,8 @@ settings: [
 ```
 
 `type` vaut `text`, `url`, `secret`, `toggle` ou `select`. `placeholder`, `help`, `required` et `default` sont
-facultatifs. Un plugin ne peut pas être activé tant que ses réglages obligatoires sont vides. Dans
+facultatifs. `name`, `description`, `label` et `help` peuvent être donnés en plusieurs langues :
+`label: { en: 'Token', fr: 'Jeton' }`. Un plugin ne peut pas être activé tant que ses réglages obligatoires sont vides. Dans
 `ctx.settings`, chaque clé est présente : un texte vide ou `false` si rien n’a été saisi.
 
 Le serveur d’un réglage `url` peut être contacté sans figurer dans `hosts`, même sur le réseau local.
@@ -158,7 +197,7 @@ par exemple un dossier par année et par mois :
 
 ```js
 export default {
-  id: 'par-mois',
+  id: 'mes-mois',
   name: 'Par mois',
   description: 'Range chaque téléchargement dans un dossier par année et par mois.',
   version: '1.0.0',
@@ -219,3 +258,10 @@ car restaurer un fichier ne doit jamais permettre de lancer du code. Copiez vous
 saisissez à nouveau les réglages.
 
 Si Rustload s’arrête pendant les secondes d’attente de `batch`, cet appel est perdu.
+
+## Proposer un plugin pour le catalogue
+
+Le catalogue est le dossier `plugins/catalog/` du dépôt : un fichier par plugin, avec ses textes en anglais et
+en français, et `index.json`, écrit par `UPDATE_CATALOG=1 cargo test the_index_describes_the_plugins`.
+Envoyez une *pull request* avec la version du service sur laquelle vous l’avez essayé. Une fois acceptée,
+chaque Rustload le propose, sans attendre une nouvelle version.

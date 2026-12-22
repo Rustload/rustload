@@ -37,7 +37,7 @@ page explains how the pieces fit together, for contributors.
 | `src/debrid/` | Debrid providers behind the `DebridService` trait, and `DebridManager` (account selection) |
 | `src/hosters/` | Built-in hoster plugins behind the `Hoster` trait |
 | `src/plugins/` | User plugins: JavaScript sandbox, manifest and settings, network rules (below) |
-| `plugins/` | Built-in plugins, embedded in the binary |
+| `plugins/` | Built-in plugins, embedded in the binary; `plugins/catalog/` is read from GitHub (`catalog.rs`) |
 | `src/media/` | Media sites through yt-dlp: site detection, options, child process and output parsing, managed binary |
 | `src/extract/` | Archive detection (volume grouping) and extraction |
 | `src/engine/release.rs` | Reads release names (series, seasons, movies) and makes the folders of a category's layout |

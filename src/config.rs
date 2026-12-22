@@ -11,7 +11,7 @@ use std::{
 
 use anyhow::{Context, Result, bail};
 
-use crate::net::Network;
+use crate::{net::Network, plugins::CATALOG_URL};
 
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -35,6 +35,8 @@ pub struct Config {
     pub admin_password: Option<String>,
     /// Mark the session cookie as `Secure` (set when served over HTTPS).
     pub secure_cookies: bool,
+    /// Address of the index of the plugin catalogue.
+    pub plugin_catalog: String,
     /// `tracing` filter directive.
     pub log_filter: String,
     /// Linux user/group to run as when started as root (Docker `PUID`/`PGID`).
@@ -87,6 +89,7 @@ impl Config {
             admin_user,
             admin_password,
             secure_cookies: parse_bool("RUSTLOAD_SECURE_COOKIES")?.unwrap_or(false),
+            plugin_catalog: plugin_catalog(),
             log_filter: var("RUSTLOAD_LOG").or_else(|| var("RUST_LOG")).unwrap_or_else(|| "info".into()),
             puid: parse_var("PUID")?,
             pgid: parse_var("PGID")?,
@@ -111,6 +114,7 @@ impl Config {
             admin_user: Some(username.to_owned()),
             admin_password: Some(crate::util::random_token()),
             secure_cookies: false,
+            plugin_catalog: plugin_catalog(),
             log_filter: var("RUSTLOAD_LOG").unwrap_or_else(|| "info".into()),
             puid: None,
             pgid: None,
@@ -126,6 +130,10 @@ impl Config {
     pub fn logs_dir(&self) -> PathBuf {
         self.config_dir.join("logs")
     }
+}
+
+fn plugin_catalog() -> String {
+    var("RUSTLOAD_PLUGIN_CATALOG").unwrap_or_else(|| CATALOG_URL.into())
 }
 
 /// Paths are made absolute once so that logs and the UI show unambiguous locations.
@@ -193,6 +201,7 @@ impl Config {
             admin_user: None,
             admin_password: None,
             secure_cookies: false,
+            plugin_catalog: "http://127.0.0.1:1/index.json".into(),
             log_filter: "info".into(),
             puid: None,
             pgid: None,

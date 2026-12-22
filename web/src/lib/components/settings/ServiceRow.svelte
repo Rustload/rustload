@@ -13,6 +13,8 @@
     configurable: boolean
     error?: string | null
     disabled?: boolean
+    /** Of the row, to scroll to it. */
+    rowId?: string
     children: Snippet
     /** Stays visible under the settings, open or not. */
     footer?: Snippet
@@ -25,6 +27,7 @@
     configurable,
     error,
     disabled,
+    rowId,
     children,
     footer,
   }: Props = $props()
@@ -33,7 +36,7 @@
   const shown = $derived(configurable && open)
 </script>
 
-<li class="px-5 py-4">
+<li id={rowId} class="scroll-m-6 px-5 py-4">
   <div class="flex items-start gap-4">
     <div class="min-w-0 flex-1">
       <p class="font-medium">{title}</p>

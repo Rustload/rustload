@@ -4,6 +4,7 @@ import type {
   AddOptions,
   AddRequest,
   AuthStatus,
+  CatalogPlugin,
   Category,
   CategoryInput,
   DevicePoll,
@@ -126,7 +127,8 @@ export const api = {
     update: (id: string, changes: { enabled?: boolean; settings?: Record<string, string | boolean> }) =>
       put(`plugins/${id}`, changes),
     test: (id: string) => post<{ message: string }>(`plugins/${id}/test`),
-    install: (url: string) => post('plugins', { url }),
+    install: (from: { url: string } | { catalog: string }) => post<Plugin>('plugins', from),
+    catalog: () => get<{ plugins: CatalogPlugin[] }>('plugin-catalog'),
     remove: (id: string) => del(`plugins/${id}`),
   },
 

@@ -4,6 +4,9 @@
 //! `<config>/plugins`. A plugin runs in a sandbox ([`runtime`]) that only reaches the hosts it
 //! declares and those the user typed in its settings ([`network`]). See `docs/plugins.md`.
 
+mod catalog;
+#[cfg(test)]
+mod catalog_tests;
 mod hoster;
 mod manifest;
 mod network;
@@ -25,6 +28,7 @@ use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
+    config::Config,
     db::{self, Db},
     engine::naming,
     events::EventBus,
@@ -34,8 +38,9 @@ use crate::{
     settings::{NotificationEvent, SettingsStore},
     util::log_name,
 };
+pub use catalog::{CATALOG_URL, CatalogEntry, is_newer};
 use hoster::PluginHoster;
-pub use manifest::{Kind, Manifest, Setting, Values};
+pub use manifest::{Kind, Manifest, Setting, Text, Values};
 use network::{Network, Rules};
 use runtime::{Call, Script};
 
@@ -205,6 +210,8 @@ pub enum PluginError {
     #[error("{0}")]
     Download(String),
     #[error("{0}")]
+    Catalog(String),
+    #[error("{0}")]
     Test(String),
     #[error(transparent)]
     Internal(#[from] anyhow::Error),
@@ -239,12 +246,14 @@ pub struct Plugins {
     writing: tokio::sync::Mutex<()>,
     /// Finished packages waiting for others, by plugin (see [`Manifest::batch`]).
     batches: Mutex<HashMap<String, Vec<Value>>>,
+    catalog_url: String,
+    catalog: tokio::sync::Mutex<catalog::Cached>,
 }
 
 impl Plugins {
     pub async fn load(
         db: Db,
-        config_dir: &Path,
+        config: &Config,
         settings: Arc<SettingsStore>,
         events: Arc<EventBus>,
         stop: CancellationToken,
@@ -253,12 +262,14 @@ impl Plugins {
         let runner = Runner { settings, events, stop, slots: Semaphore::new(MAX_RUNNING), errors: Mutex::default() };
         let plugins = Self {
             db,
-            dir: config_dir.join("plugins"),
+            dir: config.config_dir.join("plugins"),
             runner: Arc::new(runner),
             entries: RwLock::default(),
             hosters,
             writing: tokio::sync::Mutex::new(()),
             batches: Mutex::default(),
+            catalog_url: config.plugin_catalog.clone(),
+            catalog: Default::default(),
         };
         plugins.refresh().await?;
         Ok(Arc::new(plugins))
@@ -348,7 +359,7 @@ impl Plugins {
                 hosters.push(Arc::new(PluginHoster {
                     runner: self.runner.clone(),
                     plugin: entry.prepare(manifest),
-                    label: manifest.name.clone(),
+                    label: manifest.name.to_string(),
                     patterns,
                     expands: manifest.has("expand"),
                 }));
@@ -449,21 +460,28 @@ impl Plugins {
         self.get(&id)
     }
 
+    /// Deletes a plugin and its settings. A built-in one is turned off and forgets its settings.
     pub async fn remove(&self, id: &str) -> Result<(), PluginError> {
         let _writing = self.writing.lock().await;
         let entry = self.get(id)?;
-        let Some(file) = &entry.plugin.file else { return Err(PluginError::Builtin(id.to_owned())) };
-        match tokio::fs::remove_file(&file.path).await {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                return Err(anyhow::Error::from(error)
-                    .context(format!("cannot delete {}", file.path.display()))
-                    .into());
-            }
-            _ => {}
+        if let Some(file) = &entry.plugin.file
+            && let Err(error) = tokio::fs::remove_file(&file.path).await
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            let error = anyhow::Error::from(error).context(format!("cannot delete {}", file.path.display()));
+            return Err(error.into());
         }
         db::plugins::delete(&self.db, id).await?;
         self.runner.errors.lock().expect("poisoned").remove(id);
-        self.scan().await?;
+        if entry.plugin.is_builtin() {
+            let mut entries = self.list();
+            if let Some(slot) = entries.iter_mut().find(|other| other.plugin.id == id) {
+                *slot = Entry { plugin: slot.plugin.clone(), enabled: false, values: Values::new() };
+            }
+            self.publish(entries);
+        } else {
+            self.scan().await?;
+        }
         tracing::info!("plugin {} removed", log_name(id));
         Ok(())
     }

@@ -855,16 +855,15 @@ export const fr: Messages = {
     moveUp: 'Monter',
     moveDown: 'Descendre',
     plugins: {
-      installed: 'Installés',
+      installed: 'Vos plugins',
       intro:
         'De petits ajouts qui agissent quand un téléchargement est fini, rangent les fichiers ou vont chercher sur d’autres sites.',
       configure: 'Configurer',
       connect: 'Enregistrer et tester',
       contacts: 'Ne peut contacter que {hosts} et les adresses ci-dessus.',
       contactsNobody: 'Ne peut contacter que les adresses ci-dessus.',
-      more: 'En installer un autre',
-      moreHint:
-        'Un plugin tient dans un seul fichier : prenez-en un que vous avez trouvé, ou écrivez le vôtre en quelques lignes.',
+      more: 'Venu d’ailleurs',
+      moreHint: 'Un plugin tient dans un seul fichier : un que vous avez trouvé, ou le vôtre, en quelques lignes.',
       write: 'Écrire un plugin',
       address: 'Adresse du fichier',
       install: 'Installer',
@@ -872,20 +871,12 @@ export const fr: Messages = {
         'Il tourne isolé, sans accès à vos fichiers. Il voit quand même vos téléchargements : n’installez que ceux en qui vous avez confiance.',
       removeTitle: 'Retirer {name} ?',
       removeBody: 'Ses réglages sont oubliés.',
-      known: {
-        jellyfin: 'Les nouveaux fichiers apparaissent aussitôt dans votre médiathèque Jellyfin.',
-        emby: 'Les nouveaux fichiers apparaissent aussitôt dans votre médiathèque Emby.',
-        plex: 'Les nouveaux fichiers apparaissent aussitôt dans votre médiathèque Plex.',
-      },
-      fields: { url: 'Adresse du serveur', key: 'Clé d’API', token: 'Jeton Plex', paths: 'Correspondance des chemins' },
-      connectedTo: 'Connecté à {name}.',
-      hints: {
-        jellyfin: 'Dans Jellyfin : Tableau de bord › Clés API.',
-        emby: 'Dans Emby : Paramètres › Clés API.',
-        plex: 'Plex explique où le trouver : support.plex.tv, « Finding an authentication token ».',
-        paths:
-          'Seulement si le serveur multimédia voit les téléchargements ailleurs, dans un autre conteneur par exemple : /downloads = /media',
-      },
+      none: 'Aucun pour l’instant. Choisissez-en un ci-dessous.',
+      catalog: 'Catalogue',
+      catalogHint: 'Écrits et vérifiés par le projet Rustload.',
+      update: 'Mettre à jour en {version}',
+      updated: '{name} est à jour',
+      retry: 'Réessayer',
     },
     arr: {
       title: 'Sonarr et Radarr',

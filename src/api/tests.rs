@@ -268,7 +268,10 @@ async fn installs_updates_and_removes_plugins() {
     assert_eq!(answer(test).await, (200, json!({ "message": "hello" })));
 
     let delete = |id: &str| api.request(Method::DELETE, &format!("/api/plugins/{id}")).header("cookie", &cookie);
-    assert_eq!(answer(delete("jellyfin")).await.1["code"], "BUILTIN_PLUGIN");
+    // A built-in one only forgets its settings.
+    assert_eq!(answer(delete("jellyfin")).await.0, 204);
+    let (_, list) = answer(api.get("/api/plugins").header("cookie", &cookie)).await;
+    assert!(list["plugins"].as_array().unwrap().iter().any(|plugin| plugin["id"] == "jellyfin"));
     assert_eq!((answer(delete("mine")).await.0, answer(delete("mine")).await.0), (204, 404));
     assert!(!api.dir.path().join("config/plugins/mine.js").exists());
     // Another plugin of that name starts turned off.

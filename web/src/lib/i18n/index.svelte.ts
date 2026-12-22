@@ -92,3 +92,8 @@ export function t(key: MessageKey, params?: Params): string {
         : leaf.other
   return params ? interpolate(template, params, locale) : template
 }
+
+/** The text of a plugin in the language of the interface, else in English. */
+export function inLanguage(text: string | Record<string, string>): string {
+  return typeof text === 'string' ? text : (text[i18n.locale] ?? text.en ?? Object.values(text)[0] ?? '')
+}

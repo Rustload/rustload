@@ -21,6 +21,7 @@ Rustload se règle à deux endroits :
 | `RUSTLOAD_TRUSTED_PROXIES` | – | Adresses ou réseaux de vos reverse proxys, séparés par des virgules (`172.18.0.2`, `172.18.0.0/16`), voir [Reverse proxy](#reverse-proxy) |
 | `RUSTLOAD_ADMIN_USER` / `RUSTLOAD_ADMIN_PASSWORD` | – | Crée l’administrateur au premier démarrage, à la place de l’écran d’accueil |
 | `RUSTLOAD_SECURE_COOKIES` | `false` | Marque le cookie de session `Secure` (à activer en HTTPS) |
+| `RUSTLOAD_PLUGIN_CATALOG` | le dépôt de Rustload | Adresse de l’`index.json` d’un autre [catalogue de plugins](plugins.md#le-catalogue) |
 | `RUSTLOAD_LOG` | `info` | Filtre du journal, par exemple `debug` ou `info,rustload::engine=debug` (`RUST_LOG` fonctionne aussi) |
 | `PUID` / `PGID` | – | Utilisateur et groupe propriétaires des fichiers créés (si Rustload démarre en root, comme avec Docker) |
 | `UMASK` | – | Masque de permissions des fichiers créés : `022` → 644/755, `002` → 664/775. Sans valeur, celui du processus est gardé (`022` dans l’image Docker) |
@@ -590,8 +591,8 @@ un téléchargement se termine ou échoue. Les détails sont donnés dans des va
 Quand une commande échoue, le journal donne son code de sortie et le début de son message d’erreur, jamais
 la commande elle-même, qui peut contenir un jeton.
 
-Exemple : `chmod -R g+w "$RUSTLOAD_PACKAGE_DIR"`. Pour actualiser Jellyfin, Emby ou Plex, ou agir sur les
-téléchargements en JavaScript, préférez un [plugin](plugins.md).
+Exemple : `chmod -R g+w "$RUSTLOAD_PACKAGE_DIR"`. Pour actualiser une médiathèque ou
+déclencher des automatisations Home Assistant, préférez un [plugin](plugins.md).
 
 ## API et outils
 

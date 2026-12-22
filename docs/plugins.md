@@ -1,26 +1,64 @@
 # Plugins
 
 A plugin is one JavaScript file that Rustload runs when something happens: a package finished, a
-package needs a folder, a link needs a hoster. Three are built in and only need an address and a key:
-**Jellyfin**, **Emby** and **Plex**, which add finished downloads to your library right away.
+package needs a folder, a link needs a hoster. The catalogue installs the most common ones in one click,
+and a few lines are enough to write your own.
 
+- [The catalogue](#the-catalogue)
 - [Refresh a media library](#refresh-a-media-library)
+- [Home Assistant](#home-assistant)
 - [Write a plugin in 5 minutes](#write-a-plugin-in-5-minutes)
 - [Reference](#reference)
 - [Examples](#examples)
 - [Safety and limits](#safety-and-limits)
+- [Propose a plugin for the catalogue](#propose-a-plugin-for-the-catalogue)
+
+## The catalogue
+
+*Settings › Plugins* offers the plugins written and checked by the Rustload project:
+
+| Plugin | |
+|---|---|
+| Jellyfin, Emby, Plex | New files appear in your library right away |
+| Audiobookshelf | New audiobooks and podcasts appear right away |
+| Kavita, Komga | New comics, manga and books appear right away |
+| Navidrome | New music appears right away |
+| Home Assistant | Starts your automations when a download is finished or failed |
+| By month | Sorts downloads into a folder per month |
+
+*Install* puts it in your list and opens its settings, if it has any. When a newer version comes out, a
+button offers it there: your settings are kept. *Remove* forgets the plugin and its settings.
+
+The list is read from Rustload's GitHub repository when the page opens, and the file of a plugin when you
+install it. Jellyfin, Emby and Plex come with Rustload and need no internet access.
 
 ## Refresh a media library
 
-In *Settings › Plugins*, turn on Jellyfin, Emby or Plex, enter the address of the server and its key,
-then click *Save and test*.
+Install the plugin of your server, enter its address and its key, then click *Save and test*.
 
-- Only the folder of the download is scanned when it is in a library of the server.
-- When it is not, the whole library is scanned, but only if the download holds video, audio or a book.
-- **With Docker**, the media server often sees the files under another path: enter it in *Path
-  mapping*, for example `/downloads = /media`. Separate several with `;`.
+- Only the folder of the download, or the library it is in, is scanned.
+- When Jellyfin, Emby or Plex have it in no library, everything is scanned, but only if the download holds
+  video, audio or a book. The others write it in the logs and scan nothing.
+- **With Docker**, the server often sees the files under another path: enter it in *Path mapping*, for
+  example `/downloads = /media`. Separate several with `;`.
+- Audiobookshelf, Kavita, Komga and Navidrome only let an administrator start a scan.
 - Downloads of Sonarr and Radarr are left out: these applications move their files and tell the server
   themselves.
+
+## Home Assistant
+
+The plugin fires the event `rustload_finished` or `rustload_failed`, with `name`, `folder`, `dir`, `size`,
+`error` and `files`. Use it as the trigger of an automation:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: rustload_finished
+actions:
+  - action: notify.notify
+    data:
+      message: "{{ trigger.event.data.name }} is ready"
+```
 
 ## Write a plugin in 5 minutes
 
@@ -74,7 +112,7 @@ settings: [
 ```
 
 `type` is `text`, `url`, `secret`, `toggle` or `select`. `placeholder`, `help`, `required` and
-`default` are optional. A plugin cannot be turned on until its required settings have a value. In
+`default` are optional. `name`, `description`, `label` and `help` can be given in several languages: `label: { en: 'Token', fr: 'Jeton' }`. A plugin cannot be turned on until its required settings have a value. In
 `ctx.settings` every key is present: an empty text or `false` when nothing was entered.
 
 The server of a `url` setting may be contacted without being in `hosts`, even on the local network.
@@ -152,11 +190,11 @@ async function send(ctx, text) {
 ### Sort your own way
 
 Rustload already sorts [series and movies](configuration.md#series-and-movies). For another order, such
-as a folder per year and month:
+as a folder per year and month (the catalogue has a finished version of this one):
 
 ```js
 export default {
-  id: 'by-month',
+  id: 'my-months',
   name: 'By month',
   description: 'Puts each download in a folder per year and month.',
   version: '1.0.0',
@@ -216,3 +254,10 @@ not part of a backup**, because restoring a file must never be a way to run code
 folder yourself and enter the settings again.
 
 If Rustload stops during the `batch` seconds after a package finished, that call is lost.
+
+## Propose a plugin for the catalogue
+
+The catalogue is the folder `plugins/catalog/` of the repository: one file per plugin, with its texts in
+English and French, and `index.json`, written by
+`UPDATE_CATALOG=1 cargo test the_index_describes_the_plugins`. Send a pull request with the version of the
+service you tried it on. Once merged, every Rustload offers it, without waiting for a release.

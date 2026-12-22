@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use super::AppState;
 use crate::{
     error::{ApiError, ApiResult},
-    plugins::{Entry, Kind, Manifest, PluginError, Setting, Update},
+    plugins::{CatalogEntry, Entry, Kind, Manifest, PluginError, Setting, Text, Update, is_newer},
 };
 
 impl From<PluginError> for ApiError {
@@ -23,6 +23,7 @@ impl From<PluginError> for ApiError {
             PluginError::Setting(_) => ApiError::bad_request("INVALID_SETTING", message),
             PluginError::Builtin(_) => ApiError::conflict("BUILTIN_PLUGIN", message),
             PluginError::Download(_) => ApiError::bad_request("DOWNLOAD_FAILED", message),
+            PluginError::Catalog(_) => ApiError::new(StatusCode::BAD_GATEWAY, "CATALOG_UNAVAILABLE", message),
             PluginError::Test(_) => ApiError::bad_request("PLUGIN_TEST_FAILED", message),
             PluginError::Internal(error) => error.into(),
         }
@@ -32,8 +33,8 @@ impl From<PluginError> for ApiError {
 #[derive(Serialize)]
 pub struct PluginView {
     id: String,
-    name: String,
-    description: String,
+    name: Text,
+    description: Text,
     version: String,
     author: Option<String>,
     homepage: Option<String>,
@@ -63,7 +64,7 @@ fn view(state: &AppState, entry: Entry) -> PluginView {
     let last_error = state.engine.plugins.last_error(&plugin.id);
     let (manifest, error) = match &plugin.manifest {
         Ok(manifest) => (manifest.clone(), None),
-        Err(error) => (Manifest { name: plugin.id.clone(), ..Manifest::default() }, Some(error.clone())),
+        Err(error) => (Manifest { name: Text::Plain(plugin.id.clone()), ..Manifest::default() }, Some(error.clone())),
     };
     PluginView {
         id: plugin.id.clone(),
@@ -106,11 +107,41 @@ pub async fn update(
     Ok(Json(view(&state, entry)))
 }
 
+#[derive(Serialize)]
+struct CatalogView {
+    #[serde(flatten)]
+    entry: CatalogEntry,
+    installed: bool,
+    /// A newer version than the installed one.
+    update: bool,
+}
+
+/// The plugins that can be installed from the catalogue, installed ones included.
+pub async fn catalog(State(state): State<AppState>) -> ApiResult<Json<Value>> {
+    let plugins = &state.engine.plugins;
+    let entries = plugins.catalog(&state.engine.download_client()).await?;
+    let installed = plugins.list();
+    let views: Vec<CatalogView> = entries
+        .into_iter()
+        .map(|entry| {
+            let plugin = installed.iter().map(|installed| &installed.plugin).find(|plugin| plugin.id == entry.id);
+            let update = plugin.is_some_and(|plugin| match &plugin.manifest {
+                Ok(manifest) => is_newer(&entry.version, &manifest.version),
+                Err(_) => true,
+            });
+            CatalogView { installed: plugin.is_some(), update, entry }
+        })
+        .collect();
+    Ok(Json(json!({ "plugins": views })))
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Install {
     Url(String),
     Source(String),
+    /// Identifier of a plugin of the catalogue.
+    Catalog(String),
 }
 
 pub async fn install(State(state): State<AppState>, Json(body): Json<Install>) -> ApiResult<Json<PluginView>> {
@@ -118,6 +149,7 @@ pub async fn install(State(state): State<AppState>, Json(body): Json<Install>) -
     let source = match body {
         Install::Url(url) => plugins.download(&state.engine.download_client(), &url).await?,
         Install::Source(source) => source,
+        Install::Catalog(id) => plugins.download_from_catalog(&state.engine.download_client(), &id).await?,
     };
     let entry = plugins.install(source).await?;
     Ok(Json(view(&state, entry)))

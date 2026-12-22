@@ -653,12 +653,12 @@ voir [plugins.md](plugins.md). Tout sauf `GET` demande une session.
 ```ts
 type Plugin = {
   id: string                  // "jellyfin" ; le nom du fichier pour un plugin de l’utilisateur illisible
-  name: string
-  description: string
+  name: PluginText
+  description: PluginText
   version: string
   author: string | null
   homepage: string | null
-  builtin: boolean            // un plugin intégré ne peut être ni remplacé ni supprimé
+  builtin: boolean            // fourni avec Rustload : ne peut pas être remplacé
   enabled: boolean
   hosts: string[]             // domaines qu’il peut contacter, en plus des serveurs de ses réglages `url`
   settings: PluginSetting[]
@@ -669,24 +669,28 @@ type Plugin = {
 
 type PluginSetting = {
   key: string
-  label: string
+  label: PluginText
   type: "text" | "url" | "secret" | "toggle" | "select"
   placeholder: string | null
-  help: string | null
+  help: PluginText | null
   required: boolean
-  options: { value: string, label: string }[]   // "select" seulement
+  options: { value: string, label: PluginText }[]   // "select" seulement
   default: string | boolean | null
   value?: string | boolean    // valeur actuelle ou par défaut ; absente pour un secret
   set: boolean                // a une valeur (secrets compris)
 }
+
+// Un texte, ou un par langue : { en: "API key", fr: "Clé d’API" }
+type PluginText = string | Record<string, string>
 ```
 
 | Méthode | Chemin | Corps | Réponse |
 |---|---|---|---|
 | GET | `/api/plugins` | – | `{ plugins: Plugin[] }` : les plugins intégrés d’abord. Relit le dossier des plugins |
-| POST | `/api/plugins` | `{ url: string }` ou `{ source: string }` | `Plugin`, installé et désactivé ; un plugin du même `id` est mis à jour et garde son état. `400 INVALID_PLUGIN` (illisible, plus de 256 Kio), `400 DOWNLOAD_FAILED`, `409 BUILTIN_PLUGIN` |
+| GET | `/api/plugin-catalog` | – | `{ plugins: { id, name, description, version, homepage, installed, update }[] }` : ce que `catalog` installe ; `update` quand il est plus récent que celui installé. Lu sur GitHub, une fois par heure au plus. `502 CATALOG_UNAVAILABLE` |
+| POST | `/api/plugins` | `{ url: string }`, `{ source: string }` ou `{ catalog: string }` (un id) | `Plugin`, installé et désactivé ; un plugin du même `id` est mis à jour et garde son état. `400 INVALID_PLUGIN` (illisible, plus de 256 Kio), `400 DOWNLOAD_FAILED`, `409 BUILTIN_PLUGIN` |
 | PUT | `/api/plugins/:id` | `{ enabled?: bool, settings?: Record<string, string \| boolean \| null> }` | `Plugin`. Un réglage absent garde sa valeur, `null` revient à la valeur par défaut. `400 INVALID_SETTING` (inconnu ou invalide, ou obligatoire et absent alors que le plugin est activé), `400 INVALID_PLUGIN` pour l’activation d’un plugin illisible |
-| DELETE | `/api/plugins/:id` | – | `204` : supprime le fichier et ses réglages. `409 BUILTIN_PLUGIN` |
+| DELETE | `/api/plugins/:id` | – | `204` : supprime le fichier et ses réglages. Un plugin intégré est désactivé et oublie ses réglages |
 | POST | `/api/plugins/:id/test` | – | `{ message: string }`, avec les réglages enregistrés, plugin activé ou non. `400 PLUGIN_TEST_FAILED`, `400 INVALID_SETTING` quand un réglage obligatoire manque |
 
 ## Sauvegarde

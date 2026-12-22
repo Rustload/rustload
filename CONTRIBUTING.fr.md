@@ -106,6 +106,9 @@ Voir [l’architecture](docs/fr/architecture.md#ajouter-un-débrideur) pour les 
 d’hébergeurs. Ajoutez des tests unitaires pour la lecture des réponses et la traduction des erreurs (voir les
 modules `tests` existants).
 
+Un plugin JavaScript peut rejoindre le catalogue que chaque Rustload propose : voir
+[docs/fr/plugins.md](docs/fr/plugins.md#proposer-un-plugin-pour-le-catalogue).
+
 ## Signaler un problème
 
 Ouvrez un ticket avec la version de Rustload (*Paramètres › Système*), la façon dont vous le lancez (Docker, app,

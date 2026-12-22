@@ -4,19 +4,37 @@
 export default {
   id: 'emby',
   name: 'Emby',
-  description: 'Adds finished downloads to your Emby library right away.',
-  version: '1.0.0',
+  description: {
+    en: 'New files appear in your Emby library right away.',
+    fr: 'Les nouveaux fichiers apparaissent aussitôt dans votre médiathèque Emby.',
+  },
+  version: '1.1.0',
   author: 'Rustload',
   homepage: 'https://emby.media',
   settings: [
-    { key: 'url', label: 'Server address', type: 'url', placeholder: 'http://192.168.1.10:8096', required: true },
-    { key: 'key', label: 'API key', type: 'secret', required: true, help: 'Emby › Settings › API Keys' },
+    {
+      key: 'url',
+      label: { en: 'Server address', fr: 'Adresse du serveur' },
+      type: 'url',
+      placeholder: 'http://192.168.1.10:8096',
+      required: true,
+    },
+    {
+      key: 'key',
+      label: { en: 'API key', fr: 'Clé d’API' },
+      type: 'secret',
+      required: true,
+      help: { en: 'In Emby: Settings › API Keys', fr: 'Dans Emby : Paramètres › Clés API' },
+    },
     {
       key: 'paths',
-      label: 'Path mapping',
+      label: { en: 'Path mapping', fr: 'Correspondance des chemins' },
       type: 'text',
       placeholder: '/downloads = /media',
-      help: 'Only when Emby sees the downloads under another path (containers). Separate several with ;',
+      help: {
+        en: 'Only when Emby sees the downloads under another path (containers). Separate several with ;',
+        fr: 'Seulement si Emby voit les téléchargements ailleurs, dans un autre conteneur par exemple. Séparez-en plusieurs par ;',
+      },
     },
   ],
   // Packages finishing within these seconds are announced together.

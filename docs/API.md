@@ -643,12 +643,12 @@ JavaScript files reacting to packages, choosing folders or handling links: see
 ```ts
 type Plugin = {
   id: string                  // "jellyfin"; the file name for a user plugin that cannot be loaded
-  name: string
-  description: string
+  name: PluginText
+  description: PluginText
   version: string
   author: string | null
   homepage: string | null
-  builtin: boolean            // built-in plugins cannot be replaced or deleted
+  builtin: boolean            // comes with Rustload: cannot be replaced
   enabled: boolean
   hosts: string[]             // domains it may contact, besides the servers of its `url` settings
   settings: PluginSetting[]
@@ -659,24 +659,28 @@ type Plugin = {
 
 type PluginSetting = {
   key: string
-  label: string
+  label: PluginText
   type: "text" | "url" | "secret" | "toggle" | "select"
   placeholder: string | null
-  help: string | null
+  help: PluginText | null
   required: boolean
-  options: { value: string, label: string }[]   // "select" only
+  options: { value: string, label: PluginText }[]   // "select" only
   default: string | boolean | null
   value?: string | boolean    // current value or default; absent for secrets
   set: boolean                // has a value (secrets included)
 }
+
+// One text, or one per language: { en: "API key", fr: "Clé d’API" }
+type PluginText = string | Record<string, string>
 ```
 
 | Method | Path | Body | Response |
 |---|---|---|---|
 | GET | `/api/plugins` | – | `{ plugins: Plugin[] }`: built-in ones first. Reads the plugins folder again |
-| POST | `/api/plugins` | `{ url: string }` or `{ source: string }` | `Plugin`, installed and turned off; one with the same `id` is updated and keeps its state. `400 INVALID_PLUGIN` (cannot be loaded, over 256 KiB), `400 DOWNLOAD_FAILED`, `409 BUILTIN_PLUGIN` |
+| GET | `/api/plugin-catalog` | – | `{ plugins: { id, name, description, version, homepage, installed, update }[] }`: what `catalog` installs; `update` when it is newer than the installed one. Read from GitHub, at most once an hour. `502 CATALOG_UNAVAILABLE` |
+| POST | `/api/plugins` | `{ url: string }`, `{ source: string }` or `{ catalog: string }` (an id) | `Plugin`, installed and turned off; one with the same `id` is updated and keeps its state. `400 INVALID_PLUGIN` (cannot be loaded, over 256 KiB), `400 DOWNLOAD_FAILED`, `409 BUILTIN_PLUGIN` |
 | PUT | `/api/plugins/:id` | `{ enabled?: bool, settings?: Record<string, string \| boolean \| null> }` | `Plugin`. Settings left out keep their value, `null` goes back to the default. `400 INVALID_SETTING` (unknown or invalid, or a required one is missing while enabled), `400 INVALID_PLUGIN` when enabling one that cannot be loaded |
-| DELETE | `/api/plugins/:id` | – | `204`: deletes the file and the settings. `409 BUILTIN_PLUGIN` |
+| DELETE | `/api/plugins/:id` | – | `204`: deletes the file and the settings. A built-in one is turned off and forgets its settings |
 | POST | `/api/plugins/:id/test` | – | `{ message: string }`, with the saved settings, enabled or not. `400 PLUGIN_TEST_FAILED`, `400 INVALID_SETTING` when a required setting is missing |
 
 ## Backup

@@ -52,13 +52,13 @@
       <ul>
         {#each filterItems() as entry (entry.path)}{@render item(entry)}{/each}
       </ul>
+      <ul class="mt-4">{@render item(filesItem())}</ul>
       {#if folderItems().length}
-        <h2 class="mt-6 mb-1 pl-3 text-[0.9375rem] font-semibold">{t('rail.folders')}</h2>
+        <h2 class="mt-4 mb-1 pl-3 text-[0.9375rem] font-semibold">{t('rail.folders')}</h2>
         <ul>
           {#each folderItems() as entry (entry.path)}{@render item(entry)}{/each}
         </ul>
       {/if}
-      <ul class="mt-6">{@render item(filesItem())}</ul>
     {/if}
   </nav>
 

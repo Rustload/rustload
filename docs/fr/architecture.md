@@ -37,7 +37,7 @@ page explique comment les morceaux s’assemblent, pour qui veut contribuer.
 | `src/debrid/` | Les débrideurs, derrière le trait `DebridService`, et `DebridManager` (choix du compte) |
 | `src/hosters/` | Les plugins d’hébergeurs intégrés, derrière le trait `Hoster` |
 | `src/plugins/` | Les plugins des utilisateurs : bac à sable JavaScript, description et réglages, règles réseau (plus bas) |
-| `plugins/` | Les plugins intégrés, inclus dans le programme |
+| `plugins/` | Les plugins intégrés, inclus dans le programme ; `plugins/catalog/` est lu sur GitHub (`catalog.rs`) |
 | `src/media/` | Les sites vidéo avec yt-dlp : reconnaissance du site, options, processus et lecture de sa sortie, programme géré |
 | `src/extract/` | Reconnaissance des archives (regroupement des volumes) et extraction |
 | `src/engine/release.rs` | Lit les noms de release (séries, saisons, films) et crée les sous-dossiers d’une catégorie |

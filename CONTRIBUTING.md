@@ -104,6 +104,9 @@ See [docs/architecture.md](docs/architecture.md#adding-a-debrid-provider) for de
 hoster plugins. Please include unit tests for response parsing and error mapping (see the existing
 `tests` modules).
 
+A JavaScript plugin can join the catalogue every Rustload offers: see
+[docs/plugins.md](docs/plugins.md#propose-a-plugin-for-the-catalogue).
+
 ## Reporting bugs
 
 Open an issue with the Rustload version (*Settings › System*), how you run it (Docker, app, program),

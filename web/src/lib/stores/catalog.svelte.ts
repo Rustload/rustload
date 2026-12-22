@@ -1,5 +1,14 @@
-import { api, type Account, type Category, type CategoryInput, type Plugin, type Provider } from '$lib/api'
+import {
+  api,
+  type Account,
+  type CatalogPlugin,
+  type Category,
+  type CategoryInput,
+  type Plugin,
+  type Provider,
+} from '$lib/api'
 import { t } from '$lib/i18n/index.svelte'
+import { errorMessage } from './toasts.svelte'
 
 const PLUGIN_NAMES: Record<string, string> = {
   mega: 'MEGA',
@@ -109,9 +118,21 @@ class Accounts {
 /** Plugins, read when their page opens: nothing else needs them. */
 class Plugins {
   list = $state<Plugin[] | null>(null)
+  /** What the catalogue offers, or why it cannot be read. */
+  catalog = $state<CatalogPlugin[] | null>(null)
+  catalogError = $state<string | null>(null)
 
   async load(): Promise<void> {
     this.list = (await api.plugins.list()).plugins
+  }
+
+  async loadCatalog(): Promise<void> {
+    try {
+      this.catalog = (await api.plugins.catalog()).plugins
+      this.catalogError = null
+    } catch (err) {
+      this.catalogError = errorMessage(err)
+    }
   }
 
   /** One was added, changed or failed. */

@@ -21,6 +21,7 @@ Rustload has two kinds of configuration:
 | `RUSTLOAD_TRUSTED_PROXIES` | – | Addresses or networks of your reverse proxies, separated by commas (`172.18.0.2`, `172.18.0.0/16`), see [Reverse proxy](#reverse-proxy) |
 | `RUSTLOAD_ADMIN_USER` / `RUSTLOAD_ADMIN_PASSWORD` | – | Creates the administrator on first start instead of the setup screen |
 | `RUSTLOAD_SECURE_COOKIES` | `false` | Mark the session cookie `Secure` (set it when served over HTTPS) |
+| `RUSTLOAD_PLUGIN_CATALOG` | Rustload's repository | Address of the `index.json` of another [plugin catalogue](plugins.md#the-catalogue) |
 | `RUSTLOAD_LOG` | `info` | Log filter, e.g. `debug` or `info,rustload::engine=debug` (`RUST_LOG` also works) |
 | `PUID` / `PGID` | – | User and group owning every created file (when started as root, as in Docker) |
 | `UMASK` | – | Permission mask of created files: `022` → 644/755, `002` → 664/775. Unset, the process keeps its own (`022` in the Docker image) |
@@ -576,8 +577,8 @@ package finishes or fails. Details are passed as environment variables:
 When a command fails, the log tells its exit status and the beginning of its error output, never
 the command itself, which may hold a token.
 
-Example: `chmod -R g+w "$RUSTLOAD_PACKAGE_DIR"`. To refresh Jellyfin, Emby or Plex, or to act on downloads
-from JavaScript, prefer a [plugin](plugins.md).
+Example: `chmod -R g+w "$RUSTLOAD_PACKAGE_DIR"`. To refresh a media library or start
+Home Assistant automations, prefer a [plugin](plugins.md).
 
 ## API and integrations
 

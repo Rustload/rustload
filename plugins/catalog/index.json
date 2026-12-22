@@ -1,0 +1,73 @@
+{
+  "plugins": [
+    {
+      "id": "audiobookshelf",
+      "name": "Audiobookshelf",
+      "description": {
+        "en": "New audiobooks and podcasts appear in Audiobookshelf right away.",
+        "fr": "Les nouveaux livres audio et podcasts apparaissent aussitôt dans Audiobookshelf."
+      },
+      "version": "1.0.0",
+      "homepage": "https://www.audiobookshelf.org",
+      "sha256": "065a3fbb9e426677acef107787df0c424076dfb411c6b93b38792c3cdc68b110"
+    },
+    {
+      "id": "by-month",
+      "name": {
+        "en": "By month",
+        "fr": "Par mois"
+      },
+      "description": {
+        "en": "Sorts downloads into a folder per month. Series and movies keep their own folders.",
+        "fr": "Range les téléchargements dans un dossier par mois. Les séries et les films gardent leurs dossiers."
+      },
+      "version": "1.0.0",
+      "homepage": "https://github.com/Rustload/rustload",
+      "sha256": "835665ee47b56e7eb3bed95e9bd3ea2442b627cb6e06fb4444d9c9c93437ab35"
+    },
+    {
+      "id": "home-assistant",
+      "name": "Home Assistant",
+      "description": {
+        "en": "Starts your automations when a download is finished or failed.",
+        "fr": "Déclenche vos automatisations quand un téléchargement est fini ou a échoué."
+      },
+      "version": "1.0.0",
+      "homepage": "https://www.home-assistant.io",
+      "sha256": "65ee769931ee9c68909e7145733a73239c3b8434c3bd7c527eb8b7a3b7cfaf0a"
+    },
+    {
+      "id": "kavita",
+      "name": "Kavita",
+      "description": {
+        "en": "New comics, manga and books appear in Kavita right away.",
+        "fr": "Les nouvelles BD, mangas et livres apparaissent aussitôt dans Kavita."
+      },
+      "version": "1.0.0",
+      "homepage": "https://www.kavitareader.com",
+      "sha256": "240b1de3adb4f0434dec32f17af783c7aa1b53684a1a3f4af0f3a0f7c7415344"
+    },
+    {
+      "id": "komga",
+      "name": "Komga",
+      "description": {
+        "en": "New comics, manga and books appear in Komga right away.",
+        "fr": "Les nouvelles BD, mangas et livres apparaissent aussitôt dans Komga."
+      },
+      "version": "1.0.0",
+      "homepage": "https://komga.org",
+      "sha256": "bf7f9214f91ed198194aef0fb77cb44491d61aa6d75c7aee24def2506490f1ba"
+    },
+    {
+      "id": "navidrome",
+      "name": "Navidrome",
+      "description": {
+        "en": "New music appears in Navidrome right away.",
+        "fr": "La nouvelle musique apparaît aussitôt dans Navidrome."
+      },
+      "version": "1.0.0",
+      "homepage": "https://www.navidrome.org",
+      "sha256": "2099370e454106159b07329e4a5bbe8086a34174a84d82080a635ac484d00071"
+    }
+  ]
+}

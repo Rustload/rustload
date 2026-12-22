@@ -144,7 +144,7 @@ impl Engine {
         let hosters = Hosters::default();
         let plugins = Plugins::load(
             db.clone(),
-            &config.config_dir,
+            &config,
             settings.clone(),
             events.clone(),
             shutdown.clone(),

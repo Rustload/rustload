@@ -355,19 +355,35 @@ const routes: [string, RegExp, Handler][] = [
   [
     'POST',
     /^plugins$/,
-    () => {
-      const plugin = {
-        ...structuredClone(seed.plugins[0]),
-        id: 'example',
-        name: 'Example',
-        builtin: false,
-        enabled: false,
-      }
+    (_, b) => {
+      const plugin = structuredClone(
+        seed.catalog.find((p) => p.id === b.catalog) ?? { ...seed.catalog[0], id: 'example' },
+      )
       state.plugins.push(plugin)
       return plugin
     },
   ],
-  ['DELETE', /^plugins\/([\w-]+)$/, (m) => void (state.plugins = state.plugins.filter((p) => p.id !== m[1]))],
+  [
+    'GET',
+    /^plugin-catalog$/,
+    () => ({
+      plugins: seed.catalog.map(({ id, name, description, version, homepage }) => {
+        const installed = state.plugins.some((p) => p.id === id)
+        return { id, name, description, version, homepage, installed, update: false }
+      }),
+    }),
+  ],
+  [
+    'DELETE',
+    /^plugins\/([\w-]+)$/,
+    (m) => {
+      const reset = seed.plugins.find((p) => p.id === m[1])
+      state.plugins = state.plugins.filter((p) => p.id !== m[1])
+      if (!reset) return
+      const settings = reset.settings.map((s) => ({ ...s, set: false, value: s.type === 'secret' ? undefined : '' }))
+      state.plugins.push({ ...structuredClone(reset), enabled: false, settings })
+    },
+  ],
   ['POST', /^plugins\/([\w-]+)\/test$/, () => ({ message: 'Connected to Salon (10.11.2)' })],
   [
     'GET',

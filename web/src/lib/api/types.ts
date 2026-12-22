@@ -420,15 +420,18 @@ export type DiagnosticCheck = {
   hint: string | null
 }
 
+/** A text of a plugin: one for everybody, or one per language. */
+export type PluginText = string | Record<string, string>
+
 export type PluginSetting = {
   key: string
-  label: string
+  label: PluginText
   type: 'text' | 'url' | 'secret' | 'toggle' | 'select'
   placeholder: string | null
-  help: string | null
+  help: PluginText | null
   required: boolean
   /** `select` only. */
-  options: { value: string; label: string }[]
+  options: { value: string; label: PluginText }[]
   /** Current value; never sent for a secret, which only says whether it is `set`. */
   value?: string | boolean
   set: boolean
@@ -436,15 +439,14 @@ export type PluginSetting = {
 
 export type Plugin = {
   id: string
-  name: string
-  description: string
+  name: PluginText
+  description: PluginText
   version: string
   author: string | null
   homepage: string | null
   /** Shipped with Rustload. */
   builtin: boolean
   enabled: boolean
-  /** Every required setting is filled in. */
   /** Servers it may contact, besides the addresses of its settings. */
   hosts: string[]
   settings: PluginSetting[]
@@ -452,6 +454,18 @@ export type Plugin = {
   /** Why it cannot be loaded. */
   error: string | null
   last_error: string | null
+}
+
+/** A plugin that can be installed in one click. */
+export type CatalogPlugin = {
+  id: string
+  name: PluginText
+  description: PluginText
+  version: string
+  homepage: string | null
+  installed: boolean
+  /** Newer than the installed one. */
+  update: boolean
 }
 
 export type RestoreResult = {

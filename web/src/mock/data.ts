@@ -468,27 +468,42 @@ const setting = (s: Partial<PluginSetting> & Pick<PluginSetting, 'key' | 'label'
   ...s,
 })
 
-const mediaServer = (id: string, name: string, key: string, keyLabel: string): Plugin => ({
+const mediaServer = (id: string, name: string, builtin: boolean, texts?: { en: string; fr: string }): Plugin => ({
   id,
   name,
-  description: `Adds finished downloads to your ${name} library right away.`,
+  description: texts ?? {
+    en: `New files appear in your ${name} library right away.`,
+    fr: `Les nouveaux fichiers apparaissent aussitôt dans votre médiathèque ${name}.`,
+  },
   version: '1.0.0',
   author: 'Rustload',
   homepage: null,
-  builtin: true,
+  builtin,
   enabled: id === 'jellyfin',
   hosts: [],
   settings: [
     setting({
       key: 'url',
-      label: 'Server address',
+      label: { en: 'Server address', fr: 'Adresse du serveur' },
       type: 'url',
       placeholder: 'http://192.168.1.10:8096',
       required: true,
       value: id === 'jellyfin' ? 'http://192.168.1.10:8096' : '',
     }),
-    setting({ key, label: keyLabel, type: 'secret', required: true, set: id === 'jellyfin' }),
-    setting({ key: 'paths', label: 'Path mapping', type: 'text', placeholder: '/downloads = /media', value: '' }),
+    setting({
+      key: 'key',
+      label: { en: 'API key', fr: 'Clé d’API' },
+      type: 'secret',
+      required: true,
+      set: id === 'jellyfin',
+    }),
+    setting({
+      key: 'paths',
+      label: { en: 'Path mapping', fr: 'Correspondance des chemins' },
+      type: 'text',
+      placeholder: '/downloads = /media',
+      value: '',
+    }),
   ],
   capabilities: ['finished', 'test'],
   error: null,
@@ -496,7 +511,31 @@ const mediaServer = (id: string, name: string, key: string, keyLabel: string): P
 })
 
 export const plugins: Plugin[] = [
-  mediaServer('jellyfin', 'Jellyfin', 'key', 'API key'),
-  mediaServer('emby', 'Emby', 'key', 'API key'),
-  mediaServer('plex', 'Plex', 'token', 'Plex token'),
+  mediaServer('jellyfin', 'Jellyfin', true),
+  mediaServer('emby', 'Emby', true),
+  mediaServer('plex', 'Plex', true),
+]
+
+/** What the catalogue installs. */
+export const catalog: Plugin[] = [
+  mediaServer('audiobookshelf', 'Audiobookshelf', false, {
+    en: 'New audiobooks and podcasts appear in Audiobookshelf right away.',
+    fr: 'Les nouveaux livres audio et podcasts apparaissent aussitôt dans Audiobookshelf.',
+  }),
+  mediaServer('home-assistant', 'Home Assistant', false, {
+    en: 'Starts your automations when a download is finished or failed.',
+    fr: 'Déclenche vos automatisations quand un téléchargement est fini ou a échoué.',
+  }),
+  mediaServer('kavita', 'Kavita', false, {
+    en: 'New comics, manga and books appear in Kavita right away.',
+    fr: 'Les nouvelles BD, mangas et livres apparaissent aussitôt dans Kavita.',
+  }),
+  mediaServer('komga', 'Komga', false, {
+    en: 'New comics, manga and books appear in Komga right away.',
+    fr: 'Les nouvelles BD, mangas et livres apparaissent aussitôt dans Komga.',
+  }),
+  mediaServer('navidrome', 'Navidrome', false, {
+    en: 'New music appears in Navidrome right away.',
+    fr: 'La nouvelle musique apparaît aussitôt dans Navidrome.',
+  }),
 ]
