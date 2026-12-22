@@ -9,15 +9,12 @@
   const id = $props.id()
   const follow = $derived(theme.mode === 'system')
 
-  function chosen(v: Variant): boolean {
-    if (follow) return v.id === (v.dark ? theme.dark : theme.light)
-    return v.id === theme.current.id
-  }
-
+  /** A pick always shows at once: one the system would keep hidden stops following it. */
   function pick(v: Variant) {
+    const keepFollowing = follow && v.dark === theme.current.dark
     settings.setTheme({
       ...(v.dark ? { dark_variant: v.id } : { light_variant: v.id }),
-      ...(follow ? {} : { theme: v.dark ? ('dark' as const) : ('light' as const) }),
+      ...(keepFollowing ? {} : { theme: v.dark ? ('dark' as const) : ('light' as const) }),
     })
   }
 </script>
@@ -29,9 +26,9 @@
       {#each VARIANTS.filter((v) => v.dark === dark) as v (v.id)}
         <button
           type="button"
-          aria-pressed={chosen(v)}
+          aria-pressed={v.id === theme.current.id}
           onclick={() => pick(v)}
-          class="rounded-control p-1 text-left outline-2 -outline-offset-2 {chosen(v)
+          class="rounded-control p-1 text-left outline-2 -outline-offset-2 {v.id === theme.current.id
             ? 'outline-fg'
             : 'outline-transparent hover:bg-sunken'}"
         >

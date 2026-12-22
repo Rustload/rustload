@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- With *Follow the system* on, picking a light look on a dark device, or the reverse, shows it at once
+  and stops following the system; before, nothing changed. Only the look in use is outlined.
+
 ## [2.0.1] - 2026-12-22
 
 ### Changed
