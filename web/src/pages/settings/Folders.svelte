@@ -23,6 +23,7 @@
   import { runWithToast } from '$lib/stores/toasts.svelte'
   import { status } from '$lib/stores/status.svelte'
   import { ui } from '$lib/stores/ui.svelte'
+  import { contentOf, ruleToWords } from '$lib/utils/folders'
   import { formatBytes } from '$lib/utils/format'
 
   const storage = $derived(settings.draft!.storage)
@@ -94,6 +95,8 @@
   {/snippet}
   <ul class="divide-y divide-line">
     {#each categories.list as category, i (category.id)}
+      {const content = $derived(contentOf(category))}
+      {const words = $derived(ruleToWords(category.pattern))}
       <li class="flex items-center gap-3 py-3 pr-3 pl-5">
         <div class="min-w-0 flex-1">
           <p class="flex items-center gap-2 font-medium">
@@ -112,24 +115,30 @@
             </p>
           {/if}
           <p class="mt-1.5 flex flex-wrap gap-1">
-            {#if category.kind}
+            {#if content !== 'none' && content !== 'words' && content !== 'custom'}
               <span class="rounded-chip bg-sunken px-1.5 text-xs text-fg">
-                {t(`settings.folders.kinds.${category.kind}`)}
+                {t(`settings.folders.contents.${content}`)}
               </span>
             {/if}
-            {#if category.pattern}
+            {#if words}
+              {#each words as word (word)}
+                <span class="rounded-chip bg-sunken px-1.5 text-xs text-fg-muted">{word}</span>
+              {/each}
+            {:else if category.pattern}
               <span class="rounded-chip bg-sunken px-1.5 text-xs text-fg-muted">
                 {t('settings.folders.ruleChip')}
                 <span class="font-mono text-fg">{category.pattern}</span>
               </span>
             {/if}
-            {#each category.extensions.slice(0, 10) as ext (ext)}
-              <span class="rounded-chip bg-sunken px-1.5 text-xs text-fg-muted">{ext}</span>
-            {/each}
-            {#if category.extensions.length > 10}
-              <span class="px-1 text-xs text-fg-faint">+{category.extensions.length - 10}</span>
+            {#if content === 'custom' || category.kind}
+              {#each category.extensions.slice(0, 10) as ext (ext)}
+                <span class="rounded-chip bg-sunken px-1.5 text-xs text-fg-muted">{ext}</span>
+              {/each}
+              {#if category.extensions.length > 10}
+                <span class="px-1 text-xs text-fg-faint">+{category.extensions.length - 10}</span>
+              {/if}
             {/if}
-            {#if !category.kind && !category.pattern && !category.extensions.length}
+            {#if content === 'none'}
               <span class="text-xs text-fg-faint">
                 {category.is_default ? t('settings.folders.catchAll') : t('settings.folders.manualOnly')}
               </span>

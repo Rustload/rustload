@@ -70,12 +70,17 @@ own in *Settings › Folders*. Each category has:
   `docker-compose.yml` first (`/srv/series:/series`), then use `/series`. In the desktop app or
   with the binary, it is any existing folder (`D:\Films` on Windows, where a path that does not
   start with a drive letter is relative to the download root);
-- **what goes there**: *What I choose*, *Series* or *Movies*. Series and movies are recognised by
-  their name and sorted into sub-folders (see below);
-- an optional **rule**: a regular expression, case-insensitive, matched against the package name,
-  its links and its file names (`jeu\.fr` for everything coming from that site, `S\d{2}E\d{2}` for
-  episodes);
-- optional **extensions** (`msi`, `mkv`...).
+- **what you want to keep there**:
+  - *Series* or *Movies*, recognised by their name and sorted into sub-folders (see below);
+  - *Videos*, *Music*, *Books* or *Software*, recognised by the extensions of their files;
+  - *What has certain words in its name*: one of your words in the name of the download, its files or
+    its links is enough (`course`, or `game.com` for everything coming from that site);
+  - nothing by itself: the category is only used when you pick it.
+
+*Advanced* holds what these choices fill in, to write it by hand: the **rule**, a case-insensitive
+regular expression (`S\d{2}E\d{2}`), the **extensions** (`msi`, `mkv`...) and the **sub-folders**. A
+download made of archives shows the extension of the archives (`rar`), not of what they contain: use
+words for those, or pick the category.
 
 When adding links you pick a category, or **Automatic**, which takes:
 
@@ -85,8 +90,7 @@ When adding links you pick a category, or **Automatic**, which takes:
 3. otherwise the category whose extensions match the most file names of the package;
 4. otherwise the default category.
 
-A category without kind, rule nor extension is only used when you pick it. The test field under the
-list tells where a name would go.
+The test field under the list tells where a name would go.
 
 ### Series and movies
 
@@ -99,7 +103,7 @@ then of its files, and makes the folders Jellyfin, Plex and Kodi expect:
 | Series | `{title}/Season {season}` | `/series/Severance/Season 02/` |
 | Movies | `{title} ({year})` | `/movies/Heat (1995)/` |
 
-The layout can be changed under *Fine-tune*, with `{title}`, `{year}`, `{season}` and `{name}` (the
+The layout can be changed under *Advanced*, with `{title}`, `{year}`, `{season}` and `{name}` (the
 package name). A part whose value is unknown is left out: a pack of several seasons goes to the
 folder of the show. **Folders already there are reused**, even spelled differently: with
 `The Bear (2022)/Saison 3` on the disk, `the.bear.s03e05.mkv` joins it instead of creating
@@ -121,7 +125,7 @@ folder, then retry the files.
     volumes:
       - ./config:/config
       - /srv/downloads:/downloads
-      - /srv/series:/series     # category "TV shows", folder /series, kind Series
+      - /srv/series:/series     # category "TV shows", folder /series, for Series
       - /srv/games:/games       # category "Games", folder /games, extension msi
 ```
 

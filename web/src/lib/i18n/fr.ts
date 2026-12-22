@@ -467,7 +467,7 @@ export const fr: Messages = {
         'Les téléchargements arrivent dans ce dossier, dans vos Téléchargements. Un dossier ci-dessous avec un chemin complet enregistre là-bas.',
       categories: 'Dossiers',
       categoriesHint:
-        'Chaque téléchargement va dans le dossier dont les règles ou les extensions correspondent, sinon dans le dossier par défaut. Vous pouvez aussi choisir à la main.',
+        'Chaque téléchargement va dans le dossier prévu pour lui, sinon dans le dossier par défaut. Vous pouvez aussi choisir à la main.',
       add: 'Ajouter un dossier',
       edit: 'Modifier le dossier',
       name: 'Nom',
@@ -479,9 +479,25 @@ export const fr: Messages = {
       extensions: 'Extensions',
       extensionsHint: 'Saisissez une extension puis appuyez sur Entrée.',
       extensionsPlaceholder: 'mkv, mp4…',
-      automatic: 'Ce qui y va',
-      automaticHint:
-        'Les séries et les films sont reconnus à leur nom et rangés pour Jellyfin, Plex ou Kodi. Sinon, posez une règle ou des extensions ci-dessous, ou choisissez ce dossier à la main.',
+      content: 'Que voulez-vous y ranger ?',
+      contents: {
+        series: 'Séries',
+        movies: 'Films',
+        videos: 'Vidéos',
+        music: 'Musique',
+        books: 'Livres',
+        software: 'Logiciels',
+        words: 'Ce qui contient certains mots',
+        none: 'Rien d’automatique, je le choisis à la main',
+      },
+      words: 'Mots à chercher',
+      wordsHint:
+        'Un seul suffit, dans le nom du téléchargement, ses fichiers ou ses liens. Appuyez sur Entrée après chacun.',
+      wordsPlaceholder: 'formation, tuto…',
+      typesHint: 'Reconnus à leurs fichiers : {extensions}.',
+      customHint: 'Ce dossier suit les réglages avancés ci-dessous.',
+      sort: { series: 'Ranger par série et par saison', movies: 'Un dossier par film' },
+      sortHint: 'Comme Jellyfin, Plex et Kodi l’attendent.',
       rule: 'Règle',
       ruleHint:
         'Expression régulière, sans distinction de casse, testée sur le nom du téléchargement, ses liens et ses noms de fichiers. Les règles passent avant les extensions, dans l’ordre de la liste.',
@@ -495,7 +511,7 @@ export const fr: Messages = {
       missingApp:
         'Ce dossier n’existe pas : créez-le ou branchez le disque où il se trouve. Les téléchargements envoyés ici échouent d’ici là.',
       default: 'Dossier par défaut',
-      defaultHint: 'Utilisé quand aucune règle ni extension ne correspond.',
+      defaultHint: 'Reçoit tout ce qu’aucun autre dossier ne prend.',
       makeDefault: 'Définir par défaut',
       deleteTitle: 'Retirer le dossier « {name} » ?',
       deleteBody: 'Les fichiers déjà téléchargés restent à leur place.',
@@ -507,8 +523,6 @@ export const fr: Messages = {
       minFree: 'Garder au moins',
       freeNow: '{free} libres en ce moment. 0 désactive la protection.',
       minFreeOff: '0 désactive la protection.',
-      kinds: { any: 'À mon choix', series: 'Séries', movies: 'Films' },
-      finer: 'Affiner : règle, extensions, sous-dossiers',
       layout: 'Sous-dossiers',
       layoutHint:
         'Peut contenir {title}, {year}, {season} et {name}. Un dossier déjà présent est réutilisé, même écrit autrement.',

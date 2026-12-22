@@ -8,17 +8,26 @@
     id?: string
     describedBy?: string
     placeholder?: string
+    /** A value may contain spaces. */
+    phrases?: boolean
     /** Normalises a typed value; return null to reject it. */
     normalize?: (raw: string) => string | null
   }
 
-  let { values = $bindable(), id, describedBy, placeholder, normalize = (raw) => raw.trim() || null }: Props = $props()
+  let {
+    values = $bindable(),
+    id,
+    describedBy,
+    placeholder,
+    phrases = false,
+    normalize = (raw) => raw.trim() || null,
+  }: Props = $props()
 
   let draft = $state('')
 
   function commit() {
     const additions = draft
-      .split(/[\s,;]+/)
+      .split(phrases ? /[,;\n]+/ : /[\s,;]+/)
       .map((raw) => normalize(raw))
       .filter((v): v is string => !!v && !values.includes(v))
     if (additions.length) values = [...values, ...new Set(additions)]
@@ -26,7 +35,7 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
-    if (event.key === 'Enter' || event.key === ',' || event.key === ' ') {
+    if (event.key === 'Enter' || event.key === ',' || (event.key === ' ' && !phrases)) {
       if (draft.trim()) {
         event.preventDefault()
         commit()

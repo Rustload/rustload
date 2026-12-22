@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Adding a folder asks one question, what you want to keep there: series, movies, videos, music, books,
+  software, what has certain words in its name, or nothing by itself. The regular expression, the
+  extensions and the sub-folders are under *Advanced*, and existing folders keep theirs.
+
 ### Fixed
 
 - With *Follow the system* on, picking a light look on a dark device, or the reverse, shows it at once

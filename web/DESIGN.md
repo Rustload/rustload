@@ -23,7 +23,7 @@ visible from across the room.
    pages searched, accounts and the installation tested, settings saved: all by themselves. A button
    exists only when the answer is the user's. Before adding one, find out why it cannot be automatic.
 4. **Plain words.** "Being prepared", "Tries again in 2 min", "Nothing here right now". No jargon in
-   the list; precise terms belong to _Fine-tune_ and _Advanced_, which stay folded.
+   the list; precise terms belong to _Advanced_, which stays folded.
 5. **Flat.** No cards, no shadows except on what floats, no gradients. Groups are tinted blocks
    (`Panel`); the list has no boxes at all. Hierarchy comes from size and weight.
 6. **Solid, hatched, grey.** Solid colour: bytes arriving here. Hatched: work done elsewhere (a debrid

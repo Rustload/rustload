@@ -72,12 +72,17 @@ Vous ajoutez les vôtres dans *Paramètres › Dossiers*. Chacun a :
   `volumes` de `docker-compose.yml` (`/srv/series:/series`), puis utilisez `/series`. Dans l’app de
   bureau ou avec le programme seul, c’est n’importe quel dossier existant (`D:\Films` sous Windows, où
   un chemin sans lettre de lecteur est relatif au dossier principal) ;
-- **ce qui y va** : *À mon choix*, *Séries* ou *Films*. Les séries et les films sont reconnus à leur
-  nom et rangés dans des sous-dossiers (voir plus bas) ;
-- si vous voulez, une **règle** : une expression régulière, sans distinction de casse, comparée au nom
-  du téléchargement, à ses liens et à ses noms de fichiers (`jeu\.fr` pour tout ce qui vient de ce
-  site, `S\d{2}E\d{2}` pour des épisodes) ;
-- si vous voulez, des **extensions** (`msi`, `mkv`…).
+- **ce que vous voulez y ranger** :
+  - *Séries* ou *Films*, reconnus à leur nom et rangés dans des sous-dossiers (voir plus bas) ;
+  - *Vidéos*, *Musique*, *Livres* ou *Logiciels*, reconnus aux extensions de leurs fichiers ;
+  - *Ce qui contient certains mots* : un seul de vos mots suffit, dans le nom du téléchargement, ses
+    fichiers ou ses liens (`formation`, ou `jeu.fr` pour tout ce qui vient de ce site) ;
+  - rien d’automatique : le dossier ne sert que si vous le choisissez.
+
+*Avancé* contient ce que ces choix remplissent, pour l’écrire à la main : la **règle**, une expression
+régulière sans distinction de casse (`S\d{2}E\d{2}`), les **extensions** (`msi`, `mkv`…) et les
+**sous-dossiers**. Un téléchargement fait d’archives a l’extension des archives (`rar`), pas celle de leur
+contenu : utilisez plutôt des mots, ou choisissez le dossier.
 
 À l’ajout de liens, vous choisissez un dossier ou *Dossier automatique*, qui prend :
 
@@ -87,8 +92,7 @@ Vous ajoutez les vôtres dans *Paramètres › Dossiers*. Chacun a :
 3. sinon, le dossier dont les extensions correspondent au plus grand nombre de fichiers ;
 4. sinon, le dossier par défaut.
 
-Un dossier sans type, sans règle et sans extension ne sert que si vous le choisissez. Le champ d’essai,
-sous la liste, dit où irait un nom.
+Le champ d’essai, sous la liste, dit où irait un nom.
 
 ### Séries et films
 
@@ -101,7 +105,7 @@ téléchargement, puis ceux de ses fichiers, et crée les dossiers attendus par 
 | Séries | `{title}/Season {season}` | `/series/Severance/Season 02/` |
 | Films | `{title} ({year})` | `/films/Heat (1995)/` |
 
-Ils se changent sous *Affiner*, avec `{title}` (titre), `{year}` (année), `{season}` (saison) et
+Ils se changent sous *Avancé*, avec `{title}` (titre), `{year}` (année), `{season}` (saison) et
 `{name}` (nom du téléchargement). Une partie dont la valeur est inconnue est laissée de côté : un pack
 de plusieurs saisons va dans le dossier de la série. **Les dossiers déjà présents sont réutilisés**,
 même écrits autrement : si `The Bear (2022)/Saison 3` existe, `the.bear.s03e05.mkv` le rejoint au lieu
@@ -124,7 +128,7 @@ dossier, puis réessayez.
     volumes:
       - ./config:/config
       - /srv/downloads:/downloads
-      - /srv/series:/series     # dossier « Séries », chemin /series, type Séries
+      - /srv/series:/series     # dossier « Séries », chemin /series, pour les séries
       - /srv/jeux:/jeux         # dossier « Jeux », chemin /jeux, extension msi
 ```
 
