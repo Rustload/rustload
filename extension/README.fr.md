@@ -98,7 +98,7 @@ addons.mozilla.org) :
 
 ```sh
 npx web-ext build --source-dir extension --artifacts-dir dist --ignore-files 'README*'
-# → dist/rustload-2.0.1.zip
+# → dist/rustload-2.1.0.zip
 ```
 
 ou à la main sous Linux et macOS :
