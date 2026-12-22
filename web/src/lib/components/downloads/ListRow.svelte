@@ -55,13 +55,14 @@
   <RowButton id={pkg.id} name={pkg.name} />
   <div
     class="pointer-events-none grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-1.5 sm:px-7
+      @7xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_5rem]
       {failed ? '@3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem]' : '@3xl:grid-cols-[minmax(0,1fr)_9rem_9rem_5rem]'}"
   >
     <p class="truncate font-medium {failed ? 'text-bad' : ''}">{pkg.name}</p>
     {#if !failed}<p class="hidden truncate text-fg-muted @3xl:block">{folder}</p>{/if}
     <p
       class="order-last col-span-2 truncate text-small @3xl:order-none @3xl:col-span-1 @3xl:text-sm
-        {failed ? 'text-bad first-letter:uppercase' : 'text-fg-muted'}"
+        {failed ? 'text-bad first-letter:uppercase @7xl:col-span-2' : 'text-fg-muted'}"
       title={kind === 'done' && !failed ? formatDateTime(pkg.finished_at) : failed ? detail : undefined}
     >
       {detail}

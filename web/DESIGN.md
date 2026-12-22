@@ -60,6 +60,8 @@ only for the name of a field.
 
 ## Space
 
+- **Large screens are used**: the root font size grows with the window (`app.css`), so sizes are in `rem`;
+  a page with a maximum width is centred, never left against the rail.
 - **Nothing scrolls sideways**, at any width: what does not fit wraps, folds, or goes into a menu. The
   list of the rail is the only part of it that scrolls, the logo and the status stay.
 - Settings have two columns when there is room, the title and its sentence on the left, the controls on

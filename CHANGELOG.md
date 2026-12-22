@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Large screens are put to use: text and controls grow a little with the window, settings and statistics
+  stay in its middle, and the columns of the list spread out instead of gathering at the right edge.
 - Every dependency is up to date. The Docker image moves to Alpine 3.25 and yt-dlp 2026.12.12.
 - HTTPS connections prefer a post-quantum key exchange when the other side offers one.
 

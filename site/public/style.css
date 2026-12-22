@@ -63,8 +63,14 @@
   margin: 0;
   padding: 0;
 }
+/* Everything grows a little on a large screen, instead of leaving it empty. */
+html {
+  font-size: clamp(100%, 50% + 0.5vw, 137.5%);
+}
 body {
-  --side: clamp(1.25rem, 5vw, 5rem);
+  /* The content is as wide as this and stays in the middle; the colours go to the edges. */
+  --frame: 82rem;
+  --side: max(clamp(1.25rem, 5vw, 5rem), 50% - var(--frame) / 2);
   background: var(--bg);
   color: var(--fg);
   font:
@@ -154,7 +160,6 @@ pre {
   transition: background-color 0.4s;
 }
 .pitch {
-  max-width: 46rem;
   padding: clamp(2.5rem, 7vh, 5rem) var(--side) clamp(3rem, 8vh, 5.5rem);
 }
 h1 {
@@ -241,7 +246,7 @@ h1 {
   }
 }
 
-/* The app as wide as the window: its column keeps the colour going, whatever the width. */
+/* The app as wide as the window, then as the page: its column keeps the colour going, whatever the width. */
 .app {
   background: linear-gradient(90deg, var(--flow) 50%, var(--bg) 50%);
   transition: background-color 0.4s;
@@ -249,7 +254,6 @@ h1 {
 .app img {
   display: block;
   width: 100%;
-  max-width: 120rem;
   height: auto;
   /* Cut between two rows of the list. */
   aspect-ratio: 1440 / 604;
@@ -304,7 +308,6 @@ main h2 {
 }
 .install,
 .does {
-  max-width: 82rem;
   padding: clamp(3.5rem, 8vw, 6rem) var(--side) 0;
 }
 
@@ -463,6 +466,12 @@ body > footer p {
   flex-basis: 100%;
 }
 
+/* Its logo falls right under the one of the page. */
+@media (min-width: 100rem) {
+  .app img {
+    max-width: calc(var(--frame) * 1.0277);
+  }
+}
 @media (max-width: 60rem) {
   .arrow {
     display: none;
