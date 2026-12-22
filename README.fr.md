@@ -65,6 +65,59 @@ Les autres façons de l’installer sont dans le [guide d’installation](docs/f
 
 Il est écrit en Rust : un seul petit fichier, environ 20 Mo de mémoire. Les hébergeurs gratuits qui demandent un captcha ne sont pas pris en charge : utilisez un débrideur ou un compte premium.
 
+## En images
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+[![Des liens qu’on vient de coller, vérifiés et regroupés, dont un mort laissé de côté](docs/images/fr-add.webp)](docs/images/fr-add.webp)
+
+**Collez, il fait le tri.** Noms, tailles et liens morts sont vérifiés aussitôt.
+
+</td>
+<td width="50%" valign="top">
+
+[![Les dossiers, et un nom de fichier essayé : il va dans le dossier de saison de sa série](docs/images/fr-folders.webp)](docs/images/fr-folders.webp)
+
+**Chaque fichier à sa place.** Essayez un nom, il vous dit où il irait.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![Les comptes que l’on peut ajouter](docs/images/fr-accounts.webp)](docs/images/fr-accounts.webp)
+
+**Vos comptes d’abord.** Neuf débrideurs, et les principaux hébergeurs.
+
+</td>
+<td width="50%" valign="top">
+
+[![Les plugins, avec Jellyfin activé](docs/images/fr-plugins.webp)](docs/images/fr-plugins.webp)
+
+**Il prévient votre médiathèque.** Jellyfin, Emby et Plex, ou votre propre plugin.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![Les statistiques des 30 derniers jours](docs/images/fr-stats.webp)](docs/images/fr-stats.webp)
+
+**Ce qui est arrivé, et d’où.**
+
+</td>
+<td width="50%" valign="top">
+
+[![Le choix entre les six apparences](docs/images/fr-looks.webp)](docs/images/fr-looks.webp)
+
+**Six apparences**, claires et sombres. Chaque image ici en montre une autre.
+
+</td>
+</tr>
+</table>
+
 ## En savoir plus
 
 **[Documentation](https://rustload.github.io/rustload/docs/fr/)**, avec une recherche, ou ici : [Réglages](docs/fr/configuration.md) · [Extension de navigateur](extension/README.fr.md) · [Plugins](docs/fr/plugins.md) · [Sonarr et Radarr](docs/fr/sonarr-radarr.md) · [API](docs/fr/API.md) · [Architecture](docs/fr/architecture.md) · [Contribuer](CONTRIBUTING.fr.md) · [Journal des changements](CHANGELOG.md)

@@ -71,6 +71,59 @@ Other ways to run it are in the [installation guide](docs/install.md).
 
 It is written in Rust: one small file, about 20 MB of memory. Free hosts that ask for a captcha are not supported; use a debrid or premium account for those.
 
+## A look around
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+[![Links just pasted, checked and grouped, one of them dead and left out](docs/images/en-add.webp)](docs/images/en-add.webp)
+
+**Paste, it sorts it out.** Names, sizes and dead links are checked at once.
+
+</td>
+<td width="50%" valign="top">
+
+[![The folders, and a file name tried out: it goes to the season folder of its series](docs/images/en-folders.webp)](docs/images/en-folders.webp)
+
+**Every file in its place.** Try a name and see where it would go.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![The accounts that can be added](docs/images/en-accounts.webp)](docs/images/en-accounts.webp)
+
+**Your accounts first.** Nine debrid services, and the main file hosts.
+
+</td>
+<td width="50%" valign="top">
+
+[![The plugins, with Jellyfin turned on](docs/images/en-plugins.webp)](docs/images/en-plugins.webp)
+
+**It tells your media server.** Jellyfin, Emby and Plex, or your own plugin.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![The statistics of the last 30 days](docs/images/en-stats.webp)](docs/images/en-stats.webp)
+
+**What came in, and from where.**
+
+</td>
+<td width="50%" valign="top">
+
+[![The choice between the six looks](docs/images/en-looks.webp)](docs/images/en-looks.webp)
+
+**Six looks**, light and dark. Each picture here uses another one.
+
+</td>
+</tr>
+</table>
+
 ## Learn more
 
 **[Documentation](https://rustload.github.io/rustload/docs/)**, with a search, or here: [Settings](docs/configuration.md) · [Browser extension](extension/README.md) · [Plugins](docs/plugins.md) · [Sonarr and Radarr](docs/sonarr-radarr.md) · [API](docs/API.md) · [How it is built](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)

@@ -129,7 +129,7 @@ export function checkLink(url: string, scanPages: boolean, known: Package[]): Li
   if (OFFLINE_HOSTS.includes(host)) {
     info.handler = { type: 'debrid', id: 'alldebrid', name: 'AllDebrid', account_id: 1 }
     info.status = 'offline'
-    info.error = 'File not found on the host'
+    info.error = 'file not found'
     info.filename = lastSegment(parsed)
     return info
   }
