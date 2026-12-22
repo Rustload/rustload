@@ -131,7 +131,7 @@ article :is(h2, h3, h4) a {
 article :is(h2, h3, h4) a:hover {
   text-decoration: underline;
 }
-article :is(p, ul, ol, .table, .code, blockquote, hr) {
+article :where(p, ul, ol, .table, .code, blockquote, hr) {
   margin-top: 1rem;
 }
 article .lead {
@@ -160,7 +160,14 @@ article ul > li::before {
   background: var(--flow);
 }
 article li > :is(ul, ol, p) {
-  margin-top: 0.25rem;
+  margin-top: 0.35rem;
+}
+/* The text of a step starts beside its number. */
+article li > :first-child {
+  margin-top: 0;
+}
+article li > .code {
+  margin-bottom: 0.75rem;
 }
 article hr {
   border: 0;

@@ -31,7 +31,7 @@ const anchor = (text) =>
 
 /** Code with one element per line, so that a long one wraps under its own indent. The line break stays in it, to be copied.
  *  An address breaks after a “/” first. Comments aligned far to the right would leave no room on a phone. */
-const byLine = (code) => code.replace(/(?<!<)\/(?=\w)/g, '/<wbr>').replace(/^( *).*(\n|$)/gm, (line, indent) => line && `<span${indent && ` style="--in: ${Math.min(indent.length, 12)}"`}>${line}</span>`)
+const byLine = (code) => code.replace(/(?<=\w)\/(?=\w)/g, '/<wbr>').replace(/^( *).*(\n|$)/gm, (line, indent) => line && `<span${indent && ` style="--in: ${Math.min(indent.length, 12)}"`}>${line}</span>`)
 
 const inFrench = (file) => (file.startsWith('docs/') ? file.replace('docs/', 'docs/fr/') : file.replace('.md', '.fr.md'))
 
@@ -137,7 +137,7 @@ marked.use({
     },
     // A long name or address breaks after a “_” or a “/” first.
     codespan({ text }) {
-      return `<code>${escape(text).replace(/[_/](?=[\w:])/g, '$&<wbr>')}</code>`
+      return `<code>${escape(text).replace(/(?<=\w)[_/](?=[\w:])/g, '$&<wbr>')}</code>`
     },
     table(token) {
       const inline = (cell) => this.parser.parseInline(cell.tokens)
