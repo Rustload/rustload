@@ -67,7 +67,8 @@ Other ways to run it are in the [installation guide](docs/install.md).
 - **Takes share links without an account**: MEGA, Google Drive, SwissTransfer, Nextcloud, pCloud, Internet Archive, GitHub and others, whole folders included.
 - **Downloads videos** from YouTube and hundreds of sites, with yt-dlp.
 - **Finishes the job**: unpacks archives, verifies checksums, then sorts series and movies into folders Jellyfin, Plex and Kodi understand.
-- **Fits your setup**: Sonarr and Radarr, Telegram, notifications, schedule and speed rules, scripts, [plugins](docs/plugins.md) and an [API](docs/API.md).
+- **Lets you tidy up**: rename a download while it runs, then rename, move and delete files from the browser.
+- **Fits your setup**: Sonarr and Radarr, Telegram, notifications, schedule and speed rules, scripts, one-click [plugins](docs/plugins.md) and an [API](docs/API.md). [Claude and other assistants](docs/configuration.md#ai-assistants) can add downloads when you ask.
 
 It is written in Rust: one small file, about 20 MB of memory. Free hosts that ask for a captcha are not supported; use a debrid or premium account for those.
 
@@ -100,9 +101,9 @@ It is written in Rust: one small file, about 20 MB of memory. Free hosts that as
 </td>
 <td width="50%" valign="top">
 
-[![The plugins, with Jellyfin turned on](docs/images/en-plugins.webp)](docs/images/en-plugins.webp)
+[![The plugins, Jellyfin turned on and the catalogue below](docs/images/en-plugins.webp)](docs/images/en-plugins.webp)
 
-**It tells your media server.** Jellyfin, Emby and Plex, or your own plugin.
+**It tells your media server.** Jellyfin, Plex, Audiobookshelf, Komga, Navidrome… in one click.
 
 </td>
 </tr>
@@ -118,7 +119,23 @@ It is written in Rust: one small file, about 20 MB of memory. Free hosts that as
 
 [![The choice between the six looks](docs/images/en-looks.webp)](docs/images/en-looks.webp)
 
-**Six looks**, light and dark. Each picture here uses another one.
+**Six looks**, light and dark. These pictures show them all.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![The content of a folder, two files selected](docs/images/en-files.webp)](docs/images/en-files.webp)
+
+**Your files, from the browser.** Rename, move, delete.
+
+</td>
+<td width="50%" valign="top">
+
+[![The AI assistants connection, turned on, with its address](docs/images/en-assistants.webp)](docs/images/en-assistants.webp)
+
+**Ask an assistant.** It follows and adds downloads. It deletes nothing.
 
 </td>
 </tr>

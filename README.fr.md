@@ -61,7 +61,8 @@ Les autres façons de l’installer sont dans le [guide d’installation](docs/f
 - **Il prend les liens de partage sans compte** : MEGA, Google Drive, SwissTransfer, Nextcloud, pCloud, Internet Archive, GitHub et d’autres, dossiers entiers compris.
 - **Il télécharge les vidéos** de YouTube et de centaines de sites, avec yt-dlp.
 - **Il finit le travail** : il extrait les archives, vérifie les sommes de contrôle, puis range séries et films dans des dossiers que Jellyfin, Plex et Kodi comprennent.
-- **Il s’adapte à votre installation** : Sonarr et Radarr, Telegram, notifications, horaires et règles de vitesse, scripts, [plugins](docs/fr/plugins.md) et une [API](docs/fr/API.md).
+- **Il vous laisse faire le ménage** : renommez un téléchargement pendant qu’il tourne, puis renommez, déplacez et supprimez des fichiers depuis le navigateur.
+- **Il s’adapte à votre installation** : Sonarr et Radarr, Telegram, notifications, horaires et règles de vitesse, scripts, [plugins](docs/fr/plugins.md) en un clic et une [API](docs/fr/API.md). [Claude et d’autres assistants](docs/fr/configuration.md#assistants-ia) peuvent ajouter des téléchargements quand vous le demandez.
 
 Il est écrit en Rust : un seul petit fichier, environ 20 Mo de mémoire. Les hébergeurs gratuits qui demandent un captcha ne sont pas pris en charge : utilisez un débrideur ou un compte premium.
 
@@ -94,9 +95,9 @@ Il est écrit en Rust : un seul petit fichier, environ 20 Mo de mémoire. Les h�
 </td>
 <td width="50%" valign="top">
 
-[![Les plugins, avec Jellyfin activé](docs/images/fr-plugins.webp)](docs/images/fr-plugins.webp)
+[![Les plugins, Jellyfin activé et le catalogue dessous](docs/images/fr-plugins.webp)](docs/images/fr-plugins.webp)
 
-**Il prévient votre médiathèque.** Jellyfin, Emby et Plex, ou votre propre plugin.
+**Il prévient votre médiathèque.** Jellyfin, Plex, Audiobookshelf, Komga, Navidrome… en un clic.
 
 </td>
 </tr>
@@ -112,7 +113,23 @@ Il est écrit en Rust : un seul petit fichier, environ 20 Mo de mémoire. Les h�
 
 [![Le choix entre les six apparences](docs/images/fr-looks.webp)](docs/images/fr-looks.webp)
 
-**Six apparences**, claires et sombres. Chaque image ici en montre une autre.
+**Six apparences**, claires et sombres. Ces images les montrent toutes.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![Le contenu d’un dossier, deux fichiers sélectionnés](docs/images/fr-files.webp)](docs/images/fr-files.webp)
+
+**Vos fichiers, depuis le navigateur.** Renommer, déplacer, supprimer.
+
+</td>
+<td width="50%" valign="top">
+
+[![La connexion des assistants IA, activée, avec son adresse](docs/images/fr-assistants.webp)](docs/images/fr-assistants.webp)
+
+**Demandez à un assistant.** Il suit et ajoute des téléchargements. Il ne supprime rien.
 
 </td>
 </tr>

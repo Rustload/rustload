@@ -65,7 +65,7 @@ export const groups = [
       {
         slug: 'plugins',
         title: ['Plugins', 'Plugins'],
-        about: ['Refresh Jellyfin, Emby or Plex, or write your own in a few lines.', 'Actualiser Jellyfin, Emby ou Plex, ou écrire le vôtre en quelques lignes.'],
+        about: ['Jellyfin, Audiobookshelf, Home Assistant and others in one click, or your own.', 'Jellyfin, Audiobookshelf, Home Assistant et d’autres en un clic, ou le vôtre.'],
         file: 'docs/plugins.md',
       },
       config(
