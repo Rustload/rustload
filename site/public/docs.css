@@ -1,16 +1,20 @@
 /* The bar stays: the search is always there. */
 .docs {
   --bar: 4rem;
-  --side: clamp(1.25rem, 2.5vw, 2.5rem);
+  --column: 15rem;
+  --gap: clamp(2rem, 4vw, 4rem);
+  --side: max(clamp(1.25rem, 2.5vw, 2.5rem), 50% - var(--frame) / 2);
 }
 .docs .top {
   position: sticky;
   top: 0;
   z-index: 1;
+  gap: var(--gap);
   height: var(--bar);
 }
 .docs .logo {
-  width: 14rem;
+  flex: none;
+  width: var(--column);
 }
 #search {
   flex: 0 1 26rem;
@@ -38,9 +42,8 @@
 
 .columns {
   display: grid;
-  grid-template-columns: 14rem minmax(0, 1fr);
-  gap: 1.75rem;
-  max-width: 88rem;
+  grid-template-columns: var(--column) minmax(0, 1fr);
+  gap: var(--gap);
   padding-inline: var(--side);
 }
 .menu {
@@ -91,13 +94,13 @@
   border-radius: 0.4rem;
 }
 
-/* The text, and what is on the page beside it. */
+/* The text, and what is on the page beside it. That column is as wide as the menu, even empty: the
+   text stays in the middle of the screen. */
 .page {
   display: grid;
-  grid-template-columns: minmax(0, 44rem) 13rem;
-  justify-content: space-between;
-  gap: 0 3rem;
-  padding: 2.5rem 0 0 1.75rem;
+  grid-template-columns: minmax(0, 1fr) var(--column);
+  gap: 0 var(--gap);
+  padding-top: 2.5rem;
 }
 article {
   min-width: 0;
@@ -316,8 +319,8 @@ td code {
 }
 
 .results {
-  max-width: 46rem;
-  padding: 1.75rem 0 4rem 1.75rem;
+  max-width: 44rem;
+  padding: 1.75rem 0 4rem;
 }
 .results a {
   display: block;
@@ -342,8 +345,11 @@ td code {
 }
 
 @media (max-width: 80rem) {
+  .docs {
+    --frame: 63rem;
+  }
   .page {
-    grid-template-columns: minmax(0, 46rem);
+    grid-template-columns: minmax(0, 1fr);
   }
   .toc {
     display: none;
@@ -356,7 +362,6 @@ td code {
   .docs .logo {
     width: 1.55rem;
     overflow: hidden;
-    flex: none;
   }
   #search {
     flex: 1;
@@ -387,10 +392,6 @@ td code {
   }
   .menu a {
     padding-block: 0.5rem;
-  }
-  .page,
-  .results {
-    padding-left: 0;
   }
   .page {
     padding-top: 2rem;

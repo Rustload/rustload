@@ -190,6 +190,8 @@
 
 @layer base {
   html {
+    /* Everything grows a little on a large screen, instead of leaving it empty. */
+    font-size: clamp(100%, 75% + 0.25vw, 125%);
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }

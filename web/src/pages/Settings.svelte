@@ -54,7 +54,7 @@
 </script>
 
 <div
-  class="@container max-w-2xl xl:max-w-[68rem]"
+  class="@container mx-auto max-w-2xl xl:max-w-[68rem]"
   onfocusin={(e) => (editing = isTextField(e.target))}
   onfocusout={() => (editing = false)}
   role="presentation"
