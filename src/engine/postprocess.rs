@@ -1,13 +1,13 @@
 //! Extraction stage of a package.
 
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, atomic::Ordering},
 };
 
 use super::{Engine, lifecycle, live::Extraction};
 use crate::{
-    db,
+    db::{self, packages::PackageUpdate},
     extract::{ExtractError, find_archives},
     models::{DownloadRow, Stage},
     util::log_name,
@@ -58,6 +58,7 @@ async fn extract_package(engine: &Engine, package_id: i64, extraction: &Extracti
 
     let min_free = settings.storage.min_free_mib.saturating_mul(1024 * 1024);
     let count = sets.len();
+    let mut created: Vec<String> = Vec::new();
     for (index, set) in sets.iter().enumerate() {
         let name = set.first.file_name().unwrap_or_default().to_string_lossy().into_owned();
         tracing::info!("extracting {name}");
@@ -76,6 +77,13 @@ async fn extract_package(engine: &Engine, package_id: i64, extraction: &Extracti
             Err(error) => return Err(format!("{name}: {error}")),
         };
         tracing::info!("extracted {name} ({} item(s))", extracted.entries.len());
+
+        // Remembered to move them with the package.
+        let dir = package.dest_dir.as_deref().map(Path::new);
+        let below = extracted.entries.iter().filter_map(|entry| entry.strip_prefix(dir?).ok());
+        created.extend(below.map(|entry| entry.to_string_lossy().into_owned()));
+        let update = PackageUpdate { extracted: Some(serde_json::to_string(&created).ok()), ..Default::default() };
+        db::packages::update(&engine.db, package_id, update).await.map_err(|e| e.to_string())?;
 
         if let Some(password) = &extracted.password {
             promote_password(engine, password).await;

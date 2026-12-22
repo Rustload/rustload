@@ -136,7 +136,7 @@ async fn execute(engine: &Engine, id: i64, live: &LiveDownload) -> Result<Outcom
     let dir = download_dir(engine, &download, Some(&filename)).await?;
     create_dir(&dir).await?;
 
-    let target = dir.join(&filename);
+    let target = dir.join(naming::renamed(download.custom_name.as_deref(), &filename));
     if settings.downloads.file_exists == FileExists::Skip && target.exists() {
         return Ok(Outcome::Skipped { path: target });
     }
@@ -163,12 +163,15 @@ async fn execute(engine: &Engine, id: i64, live: &LiveDownload) -> Result<Outcom
         _ => None,
     };
 
+    let names = engine.names.lock().await;
+    let custom = db::downloads::get(&engine.db, id).await?.and_then(|d| d.custom_name);
     db::downloads::update(
         &engine.db,
         id,
         DownloadUpdate {
             status: Some(DownloadStatus::Downloading),
-            filename: Some(Some(filename.clone())),
+            filename: Some(Some(naming::renamed(custom.as_deref(), &filename))),
+            original_name: custom.is_some().then(|| Some(filename.clone())),
             size: Some(size.map(|s| s as i64)),
             via: Some(Some(resolved.via.clone())),
             host: Some(crate::util::url_host(&download.url)),
@@ -178,6 +181,7 @@ async fn execute(engine: &Engine, id: i64, live: &LiveDownload) -> Result<Outcom
         },
     )
     .await?;
+    drop(names);
 
     let min_split = u64::from(settings.downloads.min_split_size_mib) * 1024 * 1024;
     let (transfer, already) = Transfer::open(probe, &temp_path, resume, min_split)?;
@@ -221,7 +225,7 @@ async fn execute(engine: &Engine, id: i64, live: &LiveDownload) -> Result<Outcom
     };
     drop(transfer);
 
-    let path = finalize(&temp_path, &dir, &filename, settings.downloads.file_exists).await?;
+    let path = place(engine, id, &temp_path, &dir, &filename, settings.downloads.file_exists).await?;
     Ok(Outcome::Completed {
         path,
         size: final_size,
@@ -276,7 +280,7 @@ fn choose_filename(download: &DownloadRow, resolved: &Resolved, probe: &Probe) -
         .filename
         .clone()
         .or_else(|| probe.filename.clone())
-        .or_else(|| download.filename.clone())
+        .or_else(|| download.original_name.clone().or_else(|| download.filename.clone()))
         .or_else(|| naming::from_url(&probe.final_url))
         .or_else(|| naming::from_url(&download.url))
         .unwrap_or_else(|| format!("download-{}", download.id))
@@ -332,6 +336,33 @@ pub(super) fn check_disk_space(engine: &Engine, dir: &Path, needed: u64) -> Resu
     }
 }
 
+/// Moves the temporary file to its place, under the name the user gave it meanwhile if any. The path
+/// is stored at once, for a name given before the download is settled.
+pub(super) async fn place(
+    engine: &Engine,
+    id: i64,
+    temp: &Path,
+    dir: &Path,
+    filename: &str,
+    policy: FileExists,
+) -> Result<PathBuf, TaskError> {
+    let _guard = engine.names.lock().await;
+    let custom = db::downloads::get(&engine.db, id).await?.and_then(|d| d.custom_name);
+    // Skipping was decided before the download, about the file's own name.
+    let policy = match policy {
+        FileExists::Skip if custom.is_some() => FileExists::Rename,
+        policy => policy,
+    };
+    let path = finalize(temp, dir, &naming::renamed(custom.as_deref(), filename), policy).await?;
+    let update = DownloadUpdate {
+        path: Some(Some(path.to_string_lossy().into_owned())),
+        original_name: custom.map(|_| Some(filename.to_owned())),
+        ..Default::default()
+    };
+    db::downloads::update(&engine.db, id, update).await?;
+    Ok(path)
+}
+
 /// Moves the temporary file to its final name according to the file-exists policy.
 pub(super) async fn finalize(
     temp: &Path,
@@ -363,6 +394,7 @@ async fn settle(
     if matches!(outcome, Err(TaskError::Abandoned)) {
         return Ok(());
     }
+    let names = engine.names.lock().await;
     let Some(download) = db::downloads::get(&engine.db, id).await? else { return Ok(()) };
     let name = download.filename.clone().unwrap_or_else(|| download.url.clone());
     let settings = engine.settings.get();
@@ -380,6 +412,8 @@ async fn settle(
                 .stats
                 .file_completed(id, download.host.as_deref(), download.via.as_deref(), size, transferred, elapsed)
                 .await;
+            // Renamed since it was put there.
+            let path = download.path.as_deref().map_or(path, PathBuf::from);
             DownloadUpdate {
                 status: Some(DownloadStatus::Completed),
                 path: Some(Some(path.to_string_lossy().into_owned())),
@@ -456,6 +490,7 @@ async fn settle(
         _ => None,
     };
     db::downloads::update(&engine.db, id, update).await?;
+    drop(names);
     if let Some(cause) = cause {
         lifecycle::on_file_settled(engine, download.package_id, cause).await?;
     }

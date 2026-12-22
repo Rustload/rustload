@@ -12,7 +12,7 @@ Conventions:
   every method other than `GET`/`HEAD` (`403 CSRF` otherwise): it proves they come from the web
   interface and not from another site.
 - Tools can use the `X-Api-Key` header instead of a session. The API key cannot reach
-  `/api/settings*`, `/api/accounts*`, `/api/notifications*`, `/api/auth/*`, `/api/backup*`,
+  `/api/settings*`, `/api/accounts*`, `/api/notifications*`, `/api/auth/*`, `/api/backup*`, `/api/files*`,
   `/api/integrations/*`, `/api/system/diagnostics`, `/api/media/install`, `/api/media/ffmpeg/install`
   and `/api/extraction/*`, and can only read `/api/categories` and `/api/plugins*`
   (`403 SESSION_REQUIRED`).
@@ -251,11 +251,13 @@ over the map to see connections progress and split work.
 | POST | `/api/packages/:id/resume` | – | `Package` |
 | POST | `/api/packages/:id/retry` | – | `Package` (re-queues failed files) |
 | POST | `/api/packages/:id/extract` | – | `Package` (re-runs extraction). `409 EXTRACT_NOT_READY` while files are still downloading |
+| POST | `/api/packages/:id/folder` | `{ category_id: number }` | `Package`: moves a finished package to another category, sorted there as if chosen at first. Errors below |
 | POST | `/api/packages/:id/move` | `{ to: "top" \| "bottom" \| "up" \| "down" }` | `204` |
 | POST | `/api/packages/reorder` | `{ ids: number[] }` | `204` |
 | POST | `/api/downloads/:id/pause` | – | `204` |
 | POST | `/api/downloads/:id/resume` | – | `204` |
 | POST | `/api/downloads/:id/retry` | – | `204` |
+| PATCH | `/api/downloads/:id` | `{ name: string }` | `204`: renames a file in any state, now or when it reaches the disk. Its extension stays. Errors below |
 | DELETE | `/api/downloads/:id` | – | `204` |
 
 ```ts
@@ -444,6 +446,37 @@ installation. Everything but `GET` is session only.
 | DELETE | `/api/categories/:id` | – | `204`. `409 DEFAULT_CATEGORY` for the default one |
 | GET | `/api/categories/preview?name=` | – | `{ category_id: number \| null, path: string }`: where a download with this name would go |
 | POST | `/api/categories/reorder` | `{ ids: number[] }` | `204` |
+
+## Files
+
+What is in the user's folders: the download root and the categories. Session only, `GET` included.
+Paths are absolute, as `GET /api/files` gives them; nothing outside these folders is reachable, links
+on the disk included. The files of downloads in progress are not listed.
+
+```ts
+type FileListing = {
+  roots: { name: string | null, path: string, missing: boolean }[]
+  path: string | null           // the folder listed
+  entries: { kind: "folder" | "file", name: string, path: string, size: number | null, modified: number | null }[]
+  moves: FileMove[]
+}
+type FileMove = { id: number, name: string, to: string, done: number, total: number }  // bytes copied to another disk
+```
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/api/files?path=` | – | `FileListing`, without entries when `path` is missing |
+| POST | `/api/files/folder` | `{ path, name }` | `{ path }`: creates a folder in `path` |
+| POST | `/api/files/rename` | `{ path, name }` | `{ path }` |
+| POST | `/api/files/move` | `{ paths: string[], to: string }` | `{ moves: FileMove[] }`: done at once on the same disk, otherwise copied in the background (`files` event) |
+| DELETE | `/api/files/moves/:id` | – | `204`: stops a copy; the originals stay |
+| POST | `/api/files/delete` | `{ paths: string[] }` | `204`: for good |
+
+Errors of these endpoints, of `PATCH /api/downloads/:id` and of the renaming and moving of packages:
+`404 NOT_FOUND`, `400 OUTSIDE_FOLDERS`, `400 INVALID_NAME`, `400 INTO_ITSELF`, `409 NAME_TAKEN` (nothing is
+ever replaced), `409 FILE_BUSY` (an unfinished package or a move needs it), `409 FILE_FOLLOWED` (sent by
+Sonarr or Radarr), `409 ARCHIVE_PART` (a volume not extracted yet), `409 ROOT_FOLDER` (one of the user's
+folders), `409 DISK_ERROR`.
 
 ## Accounts (debrid services and premium hosters)
 
@@ -893,6 +926,7 @@ files are moved to `<dir>/.imported/` (or `.failed/`).
 | `progress` (every second, only when something is active) | `{ downloads: [{ id, package_id, status, downloaded, size, speed, eta, connections, map, heads }], packages: [{ id, status, debrid, extract_progress, verify_progress }] }` — `map`/`heads`: see *Segment map*; `packages[].status` is `"debrid"`, `"verifying"` or `"extracting"` |
 | `queue` | `{}` — queue structure changed, refetch `/api/packages` |
 | `history` | `{}` — history changed |
+| `files` | `{ moves: FileMove[] }` — the user's folders changed, or a copy moves on (every second) |
 | `plugins` | `{}` — a plugin was installed, changed or removed, or its `last_error` changed, refetch `/api/plugins` |
 | `log` | `LogEntry` |
 | `notice` | `{ level: "success" \| "info" \| "warning" \| "error", key: string, params: Record<string, string>, message: string }` — toast-worthy events; translate with `key`/`params`, `message` is the English fallback. Keys: `package_finished` {name}, `package_failed` {name, error}, `extract_failed` {name, error}, `queue_finished`, `download_failed` {name, error}, `account_error` {label, error}, `watch_imported` {file, count}, `clicknload_added` {name, count}, `debrid_ready` {name}, `checksum_failed` {name, file, algo} (`name` = package; level `warning` when the file is downloaded again, `error` when it fails), `disk_low` {free} (bytes, decimal string; once each time the guard trips), `telegram_added` {name, count} (name: package names joined with ", ", count: links or files received), `media_updated` {version} (the managed yt-dlp was updated) |

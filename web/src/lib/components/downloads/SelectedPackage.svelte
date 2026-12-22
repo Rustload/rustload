@@ -2,6 +2,8 @@
   import ArrowUpToLine from '@lucide/svelte/icons/arrow-up-to-line'
   import Copy from '@lucide/svelte/icons/copy'
   import FileArchive from '@lucide/svelte/icons/file-archive'
+  import Folder from '@lucide/svelte/icons/folder'
+  import FolderOpen from '@lucide/svelte/icons/folder-open'
   import Pause from '@lucide/svelte/icons/pause'
   import Play from '@lucide/svelte/icons/play'
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw'
@@ -12,11 +14,13 @@
   import { api, type MediaOptions, type Package, type PackagePatch } from '$lib/api'
   import { t } from '$lib/i18n/index.svelte'
   import { say } from '$lib/i18n/server.svelte'
+  import { router } from '$lib/router.svelte'
   import { accounts, categories } from '$lib/stores/catalog.svelte'
   import { history } from '$lib/stores/history.svelte'
   import { queue } from '$lib/stores/queue.svelte'
   import { selection } from '$lib/stores/selection.svelte'
   import { clock } from '$lib/stores/ui.svelte'
+  import { filesPath } from '$lib/utils/files'
   import { finishAt, formatBytes, formatDateTime, formatDuration, formatSpeed } from '$lib/utils/format'
   import { hasFailure, isMovingPackage, isPausedPackage, packageDuration, packageProgress } from '$lib/utils/packages'
   import { isFinishedDownload } from '$lib/utils/status'
@@ -24,7 +28,9 @@
   import Button from '../ui/Button.svelte'
   import Checkbox from '../ui/Checkbox.svelte'
   import IconButton from '../ui/IconButton.svelte'
+  import Menu, { type MenuItem } from '../ui/Menu.svelte'
   import Select from '../ui/Select.svelte'
+  import { buttonClass } from '../ui/styles'
   import TextInput from '../ui/TextInput.svelte'
   import FileRow from './FileRow.svelte'
 
@@ -50,13 +56,25 @@
   const end = $derived(finishAt(progress.eta, clock.now))
   const duration = $derived(packageDuration(pkg))
 
-  const save = (changes: PackagePatch) => queue.run(() => api.packages.update(pkg.id, changes))
+  const run = (action: () => Promise<unknown>) => (finished ? history : queue).run(action)
+  const save = (changes: PackagePatch) => run(() => api.packages.update(pkg.id, changes))
 
-  function rename(event: Event) {
+  /** Folders a finished download can go to. */
+  const folders: MenuItem[] = $derived(
+    categories.list
+      .filter((c) => c.id !== pkg.category_id && !c.missing)
+      .map((c) => ({
+        label: c.name,
+        icon: Folder,
+        onselect: () => run(() => api.packages.changeFolder(pkg.id, c.id)),
+      })),
+  )
+
+  async function rename(event: Event) {
     const input = event.currentTarget as HTMLTextAreaElement
     const name = input.value.replace(/\s+/g, ' ').trim()
-    if (name && name !== pkg.name) save({ name })
-    else input.value = pkg.name
+    // A name already taken is refused.
+    if (!name || name === pkg.name || !(await save({ name }))) input.value = pkg.name
   }
 
   // The media options are a small form of their own: saved once they stop changing, or when the
@@ -86,27 +104,21 @@
 
 <div class="px-5 pt-5 sm:px-6">
   <div class="flex items-start gap-2">
-    {#if finished}
-      <h2 class="min-w-0 flex-1 text-[1.4375rem] leading-tight font-semibold tracking-[-0.018em] break-words">
-        {pkg.name}
-      </h2>
-    {:else}
-      <textarea
-        value={pkg.name}
-        rows={1}
-        spellcheck={false}
-        aria-label={t('adding.name')}
-        title={t('inspector.rename')}
-        onchange={rename}
-        onkeydown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault()
-            e.currentTarget.blur()
-          }
-        }}
-        class="-mx-2 -my-1 [field-sizing:content] min-w-0 flex-1 resize-none rounded-control bg-transparent px-2 py-1 text-[1.4375rem]
-          leading-tight font-semibold tracking-[-0.018em] outline-none hover:bg-sunken focus:bg-sunken"></textarea>
-    {/if}
+    <textarea
+      value={pkg.name}
+      rows={1}
+      spellcheck={false}
+      aria-label={t('adding.name')}
+      title={t('inspector.rename')}
+      onchange={rename}
+      onkeydown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          e.currentTarget.blur()
+        }
+      }}
+      class="-mx-2 -my-1 [field-sizing:content] min-w-0 flex-1 resize-none rounded-control bg-transparent px-2 py-1 text-[1.4375rem]
+        leading-tight font-semibold tracking-[-0.018em] outline-none hover:bg-sunken focus:bg-sunken"></textarea>
     <IconButton icon={X} label={t('inspector.close')} class="-mt-1 -mr-2" onclick={() => selection.clear()} />
   </div>
 
@@ -115,6 +127,15 @@
   <div class="mt-4 flex flex-wrap gap-1.5">
     {#if finished}
       <Button icon={RotateCcw} onclick={() => redownload(pkg)}>{t('inspector.again')}</Button>
+      {#if folders.length}
+        <Menu
+          items={folders}
+          text={t('files.move')}
+          label={t('inspector.move')}
+          align="start"
+          class={buttonClass('secondary', 'md')}
+        />
+      {/if}
       {#if pkg.extract && pkg.status === 'failed'}
         <Button icon={FileArchive} onclick={() => history.run(() => api.packages.extract(pkg.id))}>
           {t('inspector.extract')}
@@ -154,6 +175,15 @@
           <span class="min-w-0 flex-1 break-words">
             {#each (destination ?? '—').split(/(?<=[/\\._-])/) as part, i (i)}{part}<wbr />{/each}
           </span>
+          {#if finished && pkg.dest_dir}
+            <IconButton
+              icon={FolderOpen}
+              label={t('inspector.open')}
+              size="sm"
+              class="-my-1 shrink-0"
+              onclick={() => router.go(filesPath(pkg.dest_dir))}
+            />
+          {/if}
           {#if destination}
             <IconButton
               icon={Copy}

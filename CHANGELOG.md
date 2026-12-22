@@ -6,8 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Files can be renamed, while they download too: click *Rename* in the details of a download. The
+  extension stays, and the parts of an archive keep their name until they are extracted.
+- *Files*: what is in your folders, extracted files included. Rename, move, delete and create folders
+  there, without access to anything else on the server.
+- *Move* sends a finished download to another of your folders and sorts it there. To another disk, it
+  is copied in the background and only then deleted.
+
 ### Changed
 
+- Renaming a download renames its folder too, once it is finished if it is still running.
 - Adding a folder asks one question, what you want to keep there: series, movies, videos, music, books,
   software, what has certain words in its name, or nothing by itself. The regular expression, the
   extensions and the sub-folders are under *Advanced*, and existing folders keep theirs.

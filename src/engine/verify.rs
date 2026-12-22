@@ -285,7 +285,14 @@ async fn plan(files: &[DownloadRow]) -> Vec<Check> {
             offer(file.id, hash);
         }
     }
-    let targets: Vec<(i64, &Path)> = completed.iter().map(|(file, path)| (file.id, path.as_path())).collect();
+    // Checksum files know the names the files had before the user gave them others.
+    let known: Vec<(i64, PathBuf)> = completed
+        .iter()
+        .map(|(file, path)| {
+            (file.id, file.original_name.as_ref().map_or_else(|| path.clone(), |name| path.with_file_name(name)))
+        })
+        .collect();
+    let targets: Vec<(i64, &Path)> = known.iter().map(|(id, path)| (*id, path.as_path())).collect();
     for (_, path) in completed.iter().filter(|(_, path)| is_checksum_file(path)) {
         let (Some(name), Some(dir)) = (path.file_name(), path.parent()) else { continue };
         let Some(content) = read_checksum_file(path).await else { continue };
@@ -381,6 +388,8 @@ mod tests {
             checksum_status: None,
             checksum_retries: 0,
             media: None,
+            custom_name: None,
+            original_name: None,
         }
     }
 

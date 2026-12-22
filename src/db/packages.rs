@@ -148,6 +148,8 @@ pub struct PackageUpdate {
     pub paused: Option<bool>,
     pub error: Option<Option<String>>,
     pub finished_at: Option<Option<i64>>,
+    pub folder_name: Option<Option<String>>,
+    pub extracted: Option<Option<String>>,
 }
 
 pub async fn update(db: &Db, id: i64, update: PackageUpdate) -> Result<()> {
@@ -174,6 +176,8 @@ pub async fn update(db: &Db, id: i64, update: PackageUpdate) -> Result<()> {
     set!(paused);
     set!(error);
     set!(finished_at);
+    set!(folder_name);
+    set!(extracted);
     query.push(" WHERE id = ").push_bind(id);
     query.build().execute(db).await?;
     Ok(())

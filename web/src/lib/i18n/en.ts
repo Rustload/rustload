@@ -52,6 +52,8 @@ export const en = {
 
   // Keys of the `notice` events sent by the server.
   notices: {
+    move_finished: '“{name}” is moved',
+    move_failed: '“{name}” was not moved: {error}',
     package_finished: '“{name}” finished downloading',
     package_failed: '“{name}” failed: {error}',
     extract_failed: 'Extracting “{name}” failed: {error}',
@@ -184,7 +186,31 @@ export const en = {
     added: { one: 'Download added', other: '{count} downloads added' },
   },
 
+  files: {
+    title: 'Files',
+    all: 'My folders',
+    where: 'Folder shown',
+    newName: 'New name',
+    newFolder: 'New folder',
+    rename: 'Rename',
+    move: 'Move',
+    moveHere: 'Move here',
+    moveTitle: { one: 'Move “{name}”', other: 'Move {count} items' },
+    stopMove: 'Stop the move',
+    noFolder: 'No folder here. You can move it right here.',
+    selected: { one: '{count} selected', other: '{count} selected' },
+    select: 'Select {name}',
+    selectAll: 'Select everything',
+    empty: 'This folder is empty.',
+    missing: 'Not found: is its disk connected?',
+    deleteTitle: { one: 'Delete “{name}”?', other: 'Delete {count} items?' },
+    deleteBody: 'It leaves the disk for good: there is no recycle bin.',
+    deleteFolderBody: 'Everything inside leaves the disk for good: there is no recycle bin.',
+  },
+
   inspector: {
+    open: 'Show its files',
+    move: 'Move to another folder',
     many: { one: '{count} download selected', other: '{count} downloads selected' },
     close: 'Close details',
     label: 'Details',

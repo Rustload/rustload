@@ -41,13 +41,40 @@ class HttpError extends Error {
   }
 }
 
+/** What the files page shows: path -> size, null for a folder. */
+const disk = new Map<string, number | null>([
+  ['/downloads/Concerts', null],
+  ['/downloads/Concerts/Live at the Barbican.flac', 412 * MiB],
+  ['/downloads/ubuntu-26.04-desktop-amd64.iso', 6100 * MiB],
+  ['/downloads/notes.txt', 2048],
+  ['/movies/Heat (1995)', null],
+  ['/movies/Heat (1995)/Heat.1995.1080p.BluRay.mkv', 14_200 * MiB],
+  ['/movies/Heat (1995)/Heat.1995.1080p.BluRay.fr.srt', 96_000],
+  ['/tv/Severance', null],
+  ['/tv/Severance/Season 01', null],
+  ['/tv/Severance/Season 02', null],
+  ...[1, 2, 3, 4].map((n): [string, number] => [
+    `/tv/Severance/Season 02/Severance.S02E0${n}.1080p.WEB.mkv`,
+    (2900 + n * 130) * MiB,
+  ]),
+])
+const parentOf = (path: string) => path.slice(0, path.lastIndexOf('/'))
+function relocate(from: string, to: string) {
+  if (disk.has(to)) throw new HttpError(409, 'NAME_TAKEN', `\`${to.split('/').pop()}\` already exists`)
+  for (const [path, size] of [...disk]) {
+    if (path !== from && !path.startsWith(`${from}/`)) continue
+    disk.delete(path)
+    disk.set(to + path.slice(from.length), size)
+  }
+}
+
 const findPackage = (id: string) => {
   const pkg = state.queue.find((p) => p.id === Number(id)) ?? state.history.find((p) => p.id === Number(id))
   if (!pkg) throw new HttpError(404, 'NOT_FOUND', 'Package not found')
   return pkg
 }
 const findFile = (id: string) => {
-  for (const p of state.queue) {
+  for (const p of [...state.queue, ...state.history]) {
     const f = p.files.find((f) => f.id === Number(id))
     if (f) return { pkg: p, file: f }
   }
@@ -342,6 +369,64 @@ const routes: [string, RegExp, Handler][] = [
   ],
   ['DELETE', /^plugins\/([\w-]+)$/, (m) => void (state.plugins = state.plugins.filter((p) => p.id !== m[1]))],
   ['POST', /^plugins\/([\w-]+)\/test$/, () => ({ message: 'Connected to Salon (10.11.2)' })],
+  [
+    'GET',
+    /^files$/,
+    (_m, _b, q) => {
+      const path = q.get('path')
+      const roots = state.categories
+        .map(resolveCategory)
+        .map((c) => ({ name: c.name, path: c.resolved_path, missing: c.missing }))
+      const entries = [...disk]
+        .filter(([p]) => parentOf(p) === path)
+        .map(([p, size]) => ({
+          kind: size === null ? 'folder' : 'file',
+          name: p.split('/').pop()!,
+          path: p,
+          size,
+          modified: Math.floor(Date.now() / 1000) - p.length * 7300,
+        }))
+        .sort((a, b) => b.kind.localeCompare(a.kind) || a.name.localeCompare(b.name))
+      return { roots, path, entries, moves: [] }
+    },
+  ],
+  ['POST', /^files\/folder$/, (_m, b) => (disk.set(`${b.path}/${b.name}`, null), { path: `${b.path}/${b.name}` })],
+  ['POST', /^files\/rename$/, (_m, b) => relocate(b.path, `${parentOf(b.path)}/${b.name}`)],
+  [
+    'POST',
+    /^files\/move$/,
+    (_m, b) => {
+      for (const path of b.paths) relocate(path, `${b.to}/${path.split('/').pop()}`)
+      return { moves: [] }
+    },
+  ],
+  [
+    'POST',
+    /^files\/delete$/,
+    (_m, b) => {
+      for (const path of [...disk.keys()])
+        if (b.paths.some((p: string) => path === p || path.startsWith(`${p}/`))) disk.delete(path)
+    },
+  ],
+  [
+    'POST',
+    /^packages\/(\d+)\/folder$/,
+    (m, b) => {
+      const pkg = findPackage(m[1])
+      const category = resolveCategory(state.categories.find((c) => c.id === b.category_id)!)
+      Object.assign(pkg, { category_id: category.id, dest_dir: `${category.resolved_path}/${pkg.name}` })
+      emit('history', {})
+      return pkg
+    },
+  ],
+  [
+    'PATCH',
+    /^downloads\/(\d+)$/,
+    (m, b) => {
+      findFile(m[1]).file.filename = b.name
+      changed()
+    },
+  ],
   ['GET', /^categories$/, () => ({ categories: state.categories.map(resolveCategory), download_root: '/downloads' })],
   [
     'POST',

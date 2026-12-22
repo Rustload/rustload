@@ -89,11 +89,14 @@ pub async fn after_download(engine: &Engine, package: &PackageRow, files: &[Down
 
 /// Moves a package from `from` to the history. `error` marks it as failed (e.g. extraction error).
 pub async fn finish(engine: &Engine, package: &PackageRow, from: Stage, error: Option<String>) -> Result<()> {
+    engine.settle_folder(package.id).await?;
     if !db::packages::complete(&engine.db, package.id, from, error.as_deref()).await? {
         return Ok(());
     }
     engine.events.queue_changed();
     engine.events.history_changed();
+    // Renamed meanwhile, its folder too.
+    let Some(package) = &db::packages::get(&engine.db, package.id).await? else { return Ok(()) };
 
     if engine.settings.get().debrid.delete_magnets {
         remote::forget(engine, package).await;

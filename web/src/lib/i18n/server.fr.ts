@@ -41,6 +41,21 @@ export const phrases: Record<string, string> = {
   'cannot read the file to verify its checksum: {}':
     'impossible de lire le fichier pour vérifier sa somme de contrôle : {}',
 
+  // ---- files ----
+  '{} is not in one of your folders': '{} n’est pas dans l’un de vos dossiers',
+  'the name is empty': 'le nom est vide',
+  '`{}` already exists': '« {} » existe déjà',
+  'the download `{}` still needs it': 'le téléchargement « {} » en a encore besoin',
+  'Sonarr or Radarr sent this download and looks for it under its name':
+    'Sonarr ou Radarr a envoyé ce téléchargement et le cherche sous son nom',
+  'the parts of an archive keep their name until they are extracted':
+    'les parties d’une archive gardent leur nom jusqu’à leur extraction',
+  'one of your folders cannot be renamed, moved or deleted here':
+    'un de vos dossiers ne peut pas être renommé, déplacé ou supprimé ici',
+  'a folder cannot go into itself': 'un dossier ne peut pas aller dans lui-même',
+  'files not found': 'fichiers introuvables',
+  'download not found': 'téléchargement introuvable',
+
   // ---- disk and folders ----
   'disk full: {}': 'disque plein : {}',
   'disk error: {}': 'erreur du disque : {}',

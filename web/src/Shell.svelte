@@ -28,6 +28,7 @@
     return () => (module ??= load())
   }
   const loadStats = lazy(() => import('./pages/Stats.svelte'))
+  const loadFiles = lazy(() => import('./pages/Files.svelte'))
   const loadSettings = lazy(() => import('./pages/Settings.svelte'))
 
   let downloads: Downloads | undefined = $state()
@@ -56,7 +57,7 @@
   })
 
   async function focusField() {
-    if (view.settings) router.go('/')
+    if (!view.list) router.go('/')
     await tick()
     downloads?.focusField()
   }
@@ -79,7 +80,7 @@
   }
 
   function take(text: string, files: File[] = []) {
-    if (adding.add(text, files) && view.settings) router.go('/')
+    if (adding.add(text, files) && !view.list) router.go('/')
   }
 
   // Links pasted anywhere outside a field are downloads.
@@ -129,11 +130,15 @@
   <Rail />
   <PhoneBar />
   <main class="min-w-0">
-    {#if !view.settings}
+    {#if view.list}
       <Downloads bind:this={downloads} />
     {:else}
       <div class="px-4 pt-7 pb-20 sm:px-7 lg:h-dvh lg:overflow-y-auto lg:px-10 lg:pt-9">
-        {#if view.page === 'stats'}
+        {#if view.files}
+          {#await loadFiles() then { default: Files }}
+            <Files path={router.segments[1] ? decodeURIComponent(router.segments[1]) : null} />
+          {/await}
+        {:else if view.page === 'stats'}
           {#await loadStats() then { default: Stats }}<Stats />{/await}
         {:else}
           {#await loadSettings() then { default: Settings }}<Settings section={router.segments[1]} />{/await}

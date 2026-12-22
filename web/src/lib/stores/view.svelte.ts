@@ -41,6 +41,9 @@ class View {
   page = $derived(router.segments[0] ?? '')
   /** The settings and statistics replace the list (and the filters of the rail). */
   settings = $derived(this.page === 'settings' || this.page === 'stats')
+  files = $derived(this.page === 'files')
+  /** The download list is on screen. */
+  list = $derived(!this.settings && !this.files)
   folder = $derived(this.page === 'folder' ? Number(router.segments[1]) || null : null)
   filter: Filter = $derived(FILTERS.includes(this.page as Filter) ? (this.page as Filter) : 'all')
   search = $state('')
@@ -74,8 +77,7 @@ class View {
       $effect(() => {
         const section = this.page === 'settings' ? MOVED_SETTINGS[router.segments[1]] : undefined
         const target = section ? `/settings/${section}` : MOVED[this.page]
-        const known =
-          this.page === '' || this.settings || this.page === 'folder' || FILTERS.includes(this.page as Filter)
+        const known = this.page === '' || !this.list || this.page === 'folder' || FILTERS.includes(this.page as Filter)
         if (target || !known) router.replace(target ?? '/')
       })
       $effect(() => history.show(this.search, this.folder))

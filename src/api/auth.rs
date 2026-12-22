@@ -158,12 +158,13 @@ pub struct Caller {
 
 /// Endpoints the API key cannot use: they manage credentials or run commands (hooks), which
 /// requires a logged-in user.
-const SESSION_ONLY: [&str; 10] = [
+const SESSION_ONLY: [&str; 11] = [
     "/api/settings",
     "/api/accounts",
     "/api/notifications",
     "/api/auth/",
     "/api/backup",
+    "/api/files",
     "/api/integrations/",
     "/api/system/diagnostics",
     "/api/media/install",

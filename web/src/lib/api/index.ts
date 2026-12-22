@@ -9,6 +9,8 @@ import type {
   DevicePoll,
   DeviceStart,
   DiagnosticCheck,
+  FileMove,
+  FileListing,
   LinkInfo,
   LogEntry,
   MediaStatus,
@@ -74,12 +76,15 @@ export const api = {
     extract: (id: number) => post<Package>(`packages/${id}/extract`),
     moveToTop: (id: number) => post(`packages/${id}/move`, { to: 'top' }),
     reorder: (ids: number[]) => post('packages/reorder', { ids }),
+    /** Moves a finished download to another folder. */
+    changeFolder: (id: number, category_id: number) => post<Package>(`packages/${id}/folder`, { category_id }),
   },
 
   downloads: {
     pause: (id: number) => post(`downloads/${id}/pause`),
     resume: (id: number) => post(`downloads/${id}/resume`),
     retry: (id: number) => post(`downloads/${id}/retry`),
+    rename: (id: number, name: string) => patch(`downloads/${id}`, { name }),
     remove: (id: number) => del(`downloads/${id}`),
   },
 
@@ -94,6 +99,15 @@ export const api = {
     clear: () => del('history'),
     remove: (id: number, files: boolean) => del(`history/${id}`, { files: files || undefined }),
     redownload: (id: number) => post<Packages>(`history/${id}/redownload`),
+  },
+
+  files: {
+    browse: (path: string | null) => get<FileListing>('files', { path: path ?? undefined }),
+    createFolder: (path: string, name: string) => post('files/folder', { path, name }),
+    rename: (path: string, name: string) => post('files/rename', { path, name }),
+    move: (paths: string[], to: string) => post<{ moves: FileMove[] }>('files/move', { paths, to }),
+    cancelMove: (id: number) => del(`files/moves/${id}`),
+    remove: (paths: string[]) => post('files/delete', { paths }),
   },
 
   categories: {

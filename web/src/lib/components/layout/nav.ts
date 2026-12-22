@@ -35,9 +35,14 @@ export function filterItems(): NavItem[] {
   return FILTERS.filter((id) => id !== 'failed' || view.counts.failed > 0 || view.filter === 'failed').map((id) => ({
     path: filterPath(id),
     label: t(`rail.${id}`),
-    active: view.folder === null && view.filter === id,
+    active: view.list && view.folder === null && view.filter === id,
     count: view.counts[id],
   }))
+}
+
+/** What is on the disk. */
+export function filesItem(): NavItem {
+  return { path: '/files', label: t('files.title'), active: view.files }
 }
 
 /** The folders, when there is a choice. */

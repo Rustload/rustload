@@ -274,3 +274,33 @@ async fn installs_updates_and_removes_plugins() {
     // Another plugin of that name starts turned off.
     assert_eq!(install(json!({ "source": source("mine", "3") })).await.1["enabled"], false);
 }
+
+#[tokio::test]
+async fn only_users_see_the_files() {
+    let api = Api::start(|_, _| {}).await;
+    let key = api.api_key();
+    for (method, path) in [
+        (Method::GET, "/api/files"),
+        (Method::POST, "/api/files/folder"),
+        (Method::POST, "/api/files/rename"),
+        (Method::POST, "/api/files/move"),
+        (Method::POST, "/api/files/delete"),
+        (Method::DELETE, "/api/files/moves/1"),
+    ] {
+        let (status, error) = answer(api.request(method.clone(), path).header("x-api-key", &key)).await;
+        assert_eq!((status, &error["code"]), (403, &json!("SESSION_REQUIRED")), "{method} {path}");
+    }
+    let cookie = api.log_in().await;
+    let (status, body) = answer(api.get("/api/files").header("cookie", &cookie)).await;
+    assert_eq!((status, &body["roots"][0]["name"], &body["path"]), (200, &json!("Downloads"), &Value::Null));
+    let root = body["roots"][0]["path"].as_str().unwrap().to_owned();
+
+    let post = async |path: &str, body: Value| answer(api.post(path, &body).header("cookie", &cookie)).await;
+    assert_eq!(post("/api/files/folder", json!({ "path": root, "name": "New" })).await.0, 200);
+    let (_, body) = answer(api.get("/api/files").query(&[("path", &root)]).header("cookie", &cookie)).await;
+    assert_eq!((&body["entries"][0]["name"], &body["entries"][0]["kind"]), (&json!("New"), &json!("folder")));
+    let (status, error) = post("/api/files/delete", json!({ "paths": [root] })).await;
+    assert_eq!((status, &error["code"]), (409, &json!("ROOT_FOLDER")));
+    let (status, error) = post("/api/files/delete", json!({ "paths": ["/etc"] })).await;
+    assert_eq!((status, &error["code"]), (400, &json!("OUTSIDE_FOLDERS")));
+}

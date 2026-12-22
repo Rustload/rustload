@@ -10,6 +10,7 @@ mod categories;
 mod client;
 mod diagnostics;
 mod events;
+mod files;
 mod history;
 mod links;
 mod logs;
@@ -110,13 +111,20 @@ pub fn router(state: AppState) -> Router {
         .route("/api/packages/{id}/retry", post(packages::retry))
         .route("/api/packages/{id}/extract", post(packages::extract))
         .route("/api/packages/{id}/move", post(packages::move_to))
-        .route("/api/downloads/{id}", delete(packages::remove_download))
+        .route("/api/packages/{id}/folder", post(packages::change_folder))
+        .route("/api/downloads/{id}", axum::routing::patch(packages::rename_download).delete(packages::remove_download))
         .route("/api/downloads/{id}/pause", post(packages::pause_download))
         .route("/api/downloads/{id}/resume", post(packages::resume_download))
         .route("/api/downloads/{id}/retry", post(packages::retry_download))
         .route("/api/history", get(history::list).delete(history::clear))
         .route("/api/history/{id}", delete(history::remove))
         .route("/api/history/{id}/redownload", post(history::redownload))
+        .route("/api/files", get(files::browse))
+        .route("/api/files/folder", post(files::create_folder))
+        .route("/api/files/rename", post(files::rename))
+        .route("/api/files/move", post(files::move_to))
+        .route("/api/files/moves/{id}", delete(files::cancel_move))
+        .route("/api/files/delete", post(files::remove))
         .route("/api/categories", get(categories::list).post(categories::create))
         .route("/api/categories/preview", get(categories::preview))
         .route("/api/categories/reorder", post(categories::reorder))

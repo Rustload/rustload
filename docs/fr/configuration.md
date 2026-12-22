@@ -109,10 +109,29 @@ Ils se changent sous *Avancé*, avec `{title}` (titre), `{year}` (année), `{sea
 `{name}` (nom du téléchargement). Une partie dont la valeur est inconnue est laissée de côté : un pack
 de plusieurs saisons va dans le dossier de la série. **Les dossiers déjà présents sont réutilisés**,
 même écrits autrement : si `The Bear (2022)/Saison 3` existe, `the.bear.s03e05.mkv` le rejoint au lieu
-de créer `The Bear/Season 03`. Les fichiers eux-mêmes ne sont jamais renommés.
+de créer `The Bear/Season 03`. Les fichiers eux-mêmes gardent leur nom, sauf si vous le changez.
 
 Dans un dossier rangé ainsi, Rustload ne crée pas le dossier habituel par téléchargement, sauf pour ce
 qu’il ne reconnaît pas.
+
+### Renommer, déplacer, supprimer
+
+Dans le détail d’un téléchargement, cliquez sur son nom pour le changer, et sur *Renommer* dans le menu d’un
+fichier. Les deux marchent à tout moment : pendant le téléchargement, le fichier et le dossier prennent leur
+nouveau nom à la fin. L’extension reste, et les parties d’une archive gardent leur nom jusqu’à leur
+extraction. *Déplacer* envoie un téléchargement terminé vers un autre de vos dossiers, où il est rangé comme
+un nouveau.
+
+*Fichiers*, dans la colonne de gauche, montre ce que contiennent vos dossiers, fichiers extraits compris. Vous
+pouvez y renommer, déplacer, supprimer et créer des dossiers. La suppression est définitive : il n’y a pas de
+corbeille.
+
+- Rien n’est jamais remplacé : un nom déjà pris est refusé.
+- Ce dont un téléchargement inachevé a encore besoin, et ce que Sonarr ou Radarr doit importer, ne peut être
+  ni renommé ni déplacé. Les dossiers de *Paramètres › Dossiers* eux-mêmes non plus.
+- Vers un autre disque, les fichiers sont copiés, puis supprimés une fois la copie complète. Si Rustload
+  s’arrête au milieu, l’original est toujours là et la copie partielle est retirée au démarrage suivant.
+- Rien n’est visible ni modifiable hors de vos dossiers, et la clé d’API n’y a pas accès.
 
 Un dossier ne peut pas désigner le dossier de configuration ni ce qu’il contient, y compris par `..` ou
 par un lien symbolique : un téléchargement pourrait y remplacer les fichiers et les outils de Rustload.

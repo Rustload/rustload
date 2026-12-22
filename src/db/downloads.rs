@@ -5,6 +5,7 @@ use sqlx::{QueryBuilder, Sqlite};
 
 use super::{Db, packages::KnownLink};
 use crate::{
+    engine::naming,
     media::MediaMeta,
     models::{DownloadRow, DownloadStatus},
     util::{now, url_host},
@@ -164,6 +165,8 @@ pub struct DownloadUpdate {
     pub checksum_algo: Option<Option<String>>,
     pub checksum_status: Option<Option<String>>,
     pub checksum_retries: Option<i64>,
+    pub custom_name: Option<Option<String>>,
+    pub original_name: Option<Option<String>>,
 }
 
 pub async fn update(db: &Db, id: i64, update: DownloadUpdate) -> Result<()> {
@@ -194,6 +197,8 @@ pub async fn update(db: &Db, id: i64, update: DownloadUpdate) -> Result<()> {
     set!(checksum_algo);
     set!(checksum_status);
     set!(checksum_retries);
+    set!(custom_name);
+    set!(original_name);
     query.push(" WHERE id = ").push_bind(id);
     query.build().execute(db).await?;
     Ok(())
@@ -272,6 +277,19 @@ pub async fn record_check(
     size: Option<i64>,
     host: Option<&str>,
 ) -> Result<()> {
+    let custom: Option<Option<String>> =
+        sqlx::query_scalar("SELECT custom_name FROM downloads WHERE id = ?").bind(id).fetch_optional(db).await?;
+    if let (Some(custom), Some(name)) = (custom.flatten(), filename) {
+        // Named by the user before its extension was known.
+        sqlx::query(
+            "UPDATE downloads SET filename = ?, original_name = ? WHERE id = ? AND status IN ('queued', 'paused')",
+        )
+        .bind(naming::renamed(Some(&custom), name))
+        .bind(name)
+        .bind(id)
+        .execute(db)
+        .await?;
+    }
     sqlx::query(
         "UPDATE downloads SET filename = COALESCE(filename, ?), size = COALESCE(size, ?),
             host = COALESCE(host, ?), checked = 1 WHERE id = ?",
@@ -323,7 +341,7 @@ pub async fn mark_counted(db: &Db, id: i64) -> Result<bool> {
 /// already started), in which case the caller must not run it.
 pub async fn claim(db: &Db, id: i64) -> Result<bool> {
     let result = sqlx::query(
-        "UPDATE downloads SET status = 'resolving', error = NULL, retry_at = NULL,
+        "UPDATE downloads SET status = 'resolving', error = NULL, retry_at = NULL, path = NULL,
             started_at = COALESCE(started_at, ?) WHERE id = ? AND status = 'queued'",
     )
     .bind(now())

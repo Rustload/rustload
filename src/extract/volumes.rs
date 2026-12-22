@@ -139,6 +139,18 @@ fn classify(name: &str) -> Option<Classified> {
     None
 }
 
+/// Whether `name` is one volume of several, `others` being the files next to it.
+pub fn is_volume<'a>(name: &str, mut others: impl Iterator<Item = &'a str>) -> bool {
+    let Some(volume) = classify(name) else { return false };
+    if volume.numbering == Numbering::Single {
+        return false;
+    }
+    let same = |other: Classified| {
+        (other.stem == volume.stem) && other.kind == volume.kind && other.numbering == volume.numbering
+    };
+    !volume.opener || others.any(|other| classify(other).is_some_and(same))
+}
+
 /// Folder, stem and layout identifying the volumes of one set.
 type SetKey = (PathBuf, String, ArchiveKind, Numbering);
 
@@ -222,6 +234,14 @@ mod tests {
             ]
         );
         assert!(found.iter().all(|s| s.missing_volume().is_none()));
+    }
+
+    #[test]
+    fn tells_volumes_from_whole_archives() {
+        let volume = |name: &str, others: &[&str]| is_volume(name, others.iter().copied());
+        assert!(volume("a.part2.rar", &[]) && volume("a.r00", &[]) && volume("a.part1.rar", &["a.part2.rar"]));
+        assert!(volume("a.rar", &["a.r00"]) && volume("d.zip", &["d.z01"]));
+        assert!(!volume("a.rar", &["b.r00", "a.mkv"]) && !volume("a.7z", &["a.zip"]) && !volume("a.mkv", &[]));
     }
 
     #[test]

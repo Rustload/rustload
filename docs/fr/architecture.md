@@ -41,6 +41,7 @@ page explique comment les morceaux s’assemblent, pour qui veut contribuer.
 | `src/media/` | Les sites vidéo avec yt-dlp : reconnaissance du site, options, processus et lecture de sa sortie, programme géré |
 | `src/extract/` | Reconnaissance des archives (regroupement des volumes) et extraction |
 | `src/engine/release.rs` | Lit les noms de release (séries, saisons, films) et crée les sous-dossiers d’une catégorie |
+| `src/engine/files.rs` | Renomme et déplace les fichiers une fois téléchargés, et liste les dossiers de l’utilisateur ; on n’y entre que par `locate`, qui refuse ce qui est en dehors |
 | `src/checksum.rs` | Algorithmes, lecture des fichiers de sommes (`.sfv`, `.md5`, `.sha*`), calcul au fil de la lecture |
 | `src/integrations/` | Dossier surveillé, Click'n'Load, notifications, scripts, bot Telegram |
 | `src/api/` | Réponses HTTP, identification, vues JSON ; `arr.rs` répond à Sonarr, Radarr... comme un serveur qBittorrent (`/api/v2`) |

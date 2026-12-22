@@ -13,7 +13,7 @@ Conventions :
   toute méthode autre que `GET`/`HEAD` (sinon `403 CSRF`) : il prouve qu’elle vient de l’interface et
   non d’un autre site.
 - Un outil peut utiliser l’en-tête `X-Api-Key` au lieu d’une session. La clé d’API ne donne pas accès à
-  `/api/settings*`, `/api/accounts*`, `/api/notifications*`, `/api/auth/*`, `/api/backup*`,
+  `/api/settings*`, `/api/accounts*`, `/api/notifications*`, `/api/auth/*`, `/api/backup*`, `/api/files*`,
   `/api/integrations/*`, `/api/system/diagnostics`, `/api/media/install`, `/api/media/ffmpeg/install`
   ni `/api/extraction/*`, et ne peut que lire `/api/categories` et `/api/plugins*`
   (`403 SESSION_REQUIRED`).
@@ -257,11 +257,13 @@ carte pour voir les connexions avancer et se partager le travail.
 | POST | `/api/packages/:id/resume` | – | `Package` |
 | POST | `/api/packages/:id/retry` | – | `Package` (remet les fichiers en échec dans la file) |
 | POST | `/api/packages/:id/extract` | – | `Package` (relance l’extraction). `409 EXTRACT_NOT_READY` tant que des fichiers se téléchargent |
+| POST | `/api/packages/:id/folder` | `{ category_id: number }` | `Package` : déplace un package terminé vers une autre catégorie, où il est rangé comme si elle avait été choisie dès le début. Erreurs plus bas |
 | POST | `/api/packages/:id/move` | `{ to: "top" \| "bottom" \| "up" \| "down" }` | `204` |
 | POST | `/api/packages/reorder` | `{ ids: number[] }` | `204` |
 | POST | `/api/downloads/:id/pause` | – | `204` |
 | POST | `/api/downloads/:id/resume` | – | `204` |
 | POST | `/api/downloads/:id/retry` | – | `204` |
+| PATCH | `/api/downloads/:id` | `{ name: string }` | `204` : renomme un fichier, quel que soit son état, tout de suite ou à son arrivée sur le disque. Son extension reste. Erreurs plus bas |
 | DELETE | `/api/downloads/:id` | – | `204` |
 
 ```ts
@@ -452,6 +454,38 @@ catégorie par défaut est le dossier principal. Tout sauf `GET` demande une ses
 | DELETE | `/api/categories/:id` | – | `204`. `409 DEFAULT_CATEGORY` pour celle par défaut |
 | GET | `/api/categories/preview?name=` | – | `{ category_id: number \| null, path: string }` : où irait un téléchargement de ce nom |
 | POST | `/api/categories/reorder` | `{ ids: number[] }` | `204` |
+
+## Fichiers
+
+Ce que contiennent les dossiers de l’utilisateur : le dossier principal et les catégories. Session
+uniquement, `GET` compris. Les chemins sont absolus, tels que `GET /api/files` les donne ; rien n’est
+accessible hors de ces dossiers, liens sur le disque compris. Les fichiers en cours de téléchargement ne
+sont pas listés.
+
+```ts
+type FileListing = {
+  roots: { name: string | null, path: string, missing: boolean }[]
+  path: string | null           // le dossier listé
+  entries: { kind: "folder" | "file", name: string, path: string, size: number | null, modified: number | null }[]
+  moves: FileMove[]
+}
+type FileMove = { id: number, name: string, to: string, done: number, total: number }  // octets copiés vers un autre disque
+```
+
+| Méthode | Chemin | Corps | Réponse |
+|---|---|---|---|
+| GET | `/api/files?path=` | – | `FileListing`, sans entrées quand `path` est absent |
+| POST | `/api/files/folder` | `{ path, name }` | `{ path }` : crée un dossier dans `path` |
+| POST | `/api/files/rename` | `{ path, name }` | `{ path }` |
+| POST | `/api/files/move` | `{ paths: string[], to: string }` | `{ moves: FileMove[] }` : immédiat sur le même disque, sinon copié en arrière-plan (événement `files`) |
+| DELETE | `/api/files/moves/:id` | – | `204` : arrête une copie ; les originaux restent |
+| POST | `/api/files/delete` | `{ paths: string[] }` | `204` : pour de bon |
+
+Erreurs de ces adresses, de `PATCH /api/downloads/:id`, du renommage et du déplacement des packages :
+`404 NOT_FOUND`, `400 OUTSIDE_FOLDERS`, `400 INVALID_NAME`, `400 INTO_ITSELF`, `409 NAME_TAKEN` (rien n’est
+jamais remplacé), `409 FILE_BUSY` (un package non terminé ou un déplacement en a besoin),
+`409 FILE_FOLLOWED` (envoyé par Sonarr ou Radarr), `409 ARCHIVE_PART` (un volume pas encore extrait),
+`409 ROOT_FOLDER` (un des dossiers de l’utilisateur), `409 DISK_ERROR`.
 
 ## Comptes (débrideurs et hébergeurs premium)
 
@@ -903,6 +937,7 @@ fichiers importés sont déplacés dans `<dossier>/.imported/` (ou `.failed/`).
 | `progress` (chaque seconde, seulement s’il se passe quelque chose) | `{ downloads: [{ id, package_id, status, downloaded, size, speed, eta, connections, map, heads }], packages: [{ id, status, debrid, extract_progress, verify_progress }] }`. `map` et `heads` : voir *Carte des segments* ; `packages[].status` vaut `"debrid"`, `"verifying"` ou `"extracting"` |
 | `queue` | `{}` : la file a changé, relisez `/api/packages` |
 | `history` | `{}` : l’historique a changé |
+| `files` | `{ moves: FileMove[] }` : les dossiers de l’utilisateur ont changé, ou une copie avance (chaque seconde) |
 | `plugins` | `{}` : un plugin a été installé, modifié ou retiré, ou son `last_error` a changé, relisez `/api/plugins` |
 | `log` | `LogEntry` |
 | `notice` | `{ level: "success" \| "info" \| "warning" \| "error", key: string, params: Record<string, string>, message: string }` : un événement à montrer ; traduisez-le avec `key` et `params`, `message` est le texte anglais par défaut. Clés : `package_finished` {name}, `package_failed` {name, error}, `extract_failed` {name, error}, `queue_finished`, `download_failed` {name, error}, `account_error` {label, error}, `watch_imported` {file, count}, `clicknload_added` {name, count}, `debrid_ready` {name}, `checksum_failed` {name, file, algo} (`name` = package ; niveau `warning` quand le fichier est téléchargé à nouveau, `error` quand il échoue), `disk_low` {free} (octets, en texte ; une fois à chaque déclenchement), `telegram_added` {name, count} (name : noms des packages séparés par `", "`, count : liens ou fichiers reçus), `media_updated` {version} (le yt-dlp géré a été mis à jour) |

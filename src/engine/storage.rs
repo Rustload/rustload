@@ -373,7 +373,7 @@ async fn remove_file(path: &Path) {
 }
 
 /// Removes `dir` and its sub-folders if they contain no files.
-async fn remove_empty_dirs(dir: &Path) {
+pub(super) async fn remove_empty_dirs(dir: &Path) {
     let dir = dir.to_path_buf();
     let _ = tokio::task::spawn_blocking(move || {
         fn prune(dir: &Path) -> bool {

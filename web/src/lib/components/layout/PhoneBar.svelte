@@ -12,7 +12,7 @@
   import { formatNumber, splitSpeed } from '$lib/utils/format'
   import LimitMenu from './LimitMenu.svelte'
   import Logo from './Logo.svelte'
-  import { filterItems, folderItems, settingsItems, type NavItem } from './nav'
+  import { filesItem, filterItems, folderItems, settingsItems, type NavItem } from './nav'
 
   /** The rail, laid on its side for phones and small windows. */
   const TABS = [filterPath('all'), filterPath('active'), filterPath('done')]
@@ -23,7 +23,7 @@
   // The usual lists are tabs; the others, and every section of the settings, are in a menu.
   const filters = $derived(filterItems())
   const tabs = $derived(filters.filter(({ path }) => TABS.includes(path)))
-  const others = $derived([...filters.filter(({ path }) => !TABS.includes(path)), ...folderItems()])
+  const others = $derived([...filters.filter(({ path }) => !TABS.includes(path)), ...folderItems(), filesItem()])
 
   const tabClass = (active: boolean) =>
     `flex h-10 items-center gap-1.5 rounded-t-control px-3 whitespace-nowrap ${

@@ -107,10 +107,27 @@ The layout can be changed under *Advanced*, with `{title}`, `{year}`, `{season}`
 package name). A part whose value is unknown is left out: a pack of several seasons goes to the
 folder of the show. **Folders already there are reused**, even spelled differently: with
 `The Bear (2022)/Saison 3` on the disk, `the.bear.s03e05.mkv` joins it instead of creating
-`The Bear/Season 03`. Files themselves are never renamed.
+`The Bear/Season 03`. Files themselves keep their name unless you give them another.
 
 A category with a layout does not create the usual folder per package, except for what it does not
 recognise.
+
+### Renaming, moving and deleting
+
+In the details of a download, click its name to change it, and *Rename* in the menu of a file. Both work
+at any time: while it runs, the file and the folder take their new name at the end. The extension stays,
+and the parts of an archive keep their name until they are extracted. *Move* sends a finished download to
+another of your folders, sorted there like a new one.
+
+*Files*, in the column on the left, shows what your folders contain, extracted files included. You can
+rename, move, delete and create folders there. Deleting is final: there is no recycle bin.
+
+- Nothing is ever replaced: a name already taken is refused.
+- What an unfinished download still needs, and what Sonarr or Radarr has to import, cannot be renamed or
+  moved. The folders of *Settings › Folders* themselves cannot either.
+- To another disk, files are copied, then deleted once the copy is complete. If Rustload stops in the
+  middle, the original is still there and the partial copy is removed at the next start.
+- Nothing outside your folders can be seen or changed, and the API key has no access to it.
 
 A category cannot point to the config folder or below it, `..` and symbolic links included:
 downloads could replace Rustload's own files and tools there. Such a category is refused, and the

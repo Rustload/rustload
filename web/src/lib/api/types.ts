@@ -519,3 +519,16 @@ export type NoticeEvent = {
   /** English fallback text. */
   message: string
 }
+
+/** One of the user's folders; without a name, the main folder when no category points to it. */
+export type FileRoot = { name: string | null; path: string; missing: boolean }
+export type FileEntry = {
+  kind: 'folder' | 'file'
+  name: string
+  path: string
+  size: number | null
+  modified: number | null
+}
+/** A copy to another disk, in progress. */
+export type FileMove = { id: number; name: string; to: string; done: number; total: number }
+export type FileListing = { roots: FileRoot[]; path: string | null; entries: FileEntry[]; moves: FileMove[] }

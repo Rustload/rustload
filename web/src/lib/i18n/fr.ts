@@ -51,6 +51,8 @@ export const fr: Messages = {
 
   // Keys of the `notice` events sent by the server.
   notices: {
+    move_finished: '« {name} » est déplacé',
+    move_failed: '« {name} » n’a pas été déplacé : {error}',
     package_finished: '« {name} » est téléchargé',
     package_failed: '« {name} » a échoué : {error}',
     extract_failed: 'L’extraction de « {name} » a échoué : {error}',
@@ -190,7 +192,31 @@ export const fr: Messages = {
     added: { one: 'Téléchargement ajouté', other: '{count} téléchargements ajoutés' },
   },
 
+  files: {
+    title: 'Fichiers',
+    all: 'Mes dossiers',
+    where: 'Dossier affiché',
+    newName: 'Nouveau nom',
+    newFolder: 'Nouveau dossier',
+    rename: 'Renommer',
+    move: 'Déplacer',
+    moveHere: 'Déplacer ici',
+    moveTitle: { one: 'Déplacer « {name} »', other: 'Déplacer {count} éléments' },
+    stopMove: 'Arrêter le déplacement',
+    noFolder: 'Aucun dossier ici. Vous pouvez déplacer juste ici.',
+    selected: { one: '{count} sélectionné', other: '{count} sélectionnés' },
+    select: 'Sélectionner {name}',
+    selectAll: 'Tout sélectionner',
+    empty: 'Ce dossier est vide.',
+    missing: 'Introuvable : son disque est-il branché ?',
+    deleteTitle: { one: 'Supprimer « {name} » ?', other: 'Supprimer {count} éléments ?' },
+    deleteBody: 'Le disque ne le garde pas : il n’y a pas de corbeille.',
+    deleteFolderBody: 'Tout ce qu’il contient quitte le disque pour de bon : il n’y a pas de corbeille.',
+  },
+
   inspector: {
+    open: 'Voir ses fichiers',
+    move: 'Déplacer vers un autre dossier',
     many: { one: '{count} téléchargement sélectionné', other: '{count} téléchargements sélectionnés' },
     close: 'Fermer le détail',
     label: 'Détail',

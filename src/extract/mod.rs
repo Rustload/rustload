@@ -20,7 +20,7 @@ use std::{
 
 use tokio_util::sync::CancellationToken;
 
-pub use volumes::{ArchiveKind, ArchiveSet, find_archives};
+pub use volumes::{ArchiveKind, ArchiveSet, find_archives, is_volume};
 
 use crate::{engine::naming, privileges};
 use space::SpaceGuard;

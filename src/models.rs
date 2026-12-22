@@ -96,6 +96,10 @@ pub struct PackageRow {
     pub finished_at: Option<i64>,
     /// JSON `MediaOptions`, for packages with media links.
     pub media: Option<String>,
+    /// New name of its folder, given when the package is finished.
+    pub folder_name: Option<String>,
+    /// JSON array: what was extracted, relative to `dest_dir`.
+    pub extracted: Option<String>,
 }
 
 impl PackageRow {
@@ -169,6 +173,10 @@ pub struct DownloadRow {
     pub checksum_retries: i64,
     /// JSON `MediaMeta` of a media link (title, duration...).
     pub media: Option<String>,
+    /// Name given by the user, without the extension.
+    pub custom_name: Option<String>,
+    /// Name before the user gave another one.
+    pub original_name: Option<String>,
 }
 
 impl DownloadRow {
@@ -252,6 +260,8 @@ mod tests {
             created_at: 0,
             finished_at: None,
             media: None,
+            folder_name: None,
+            extracted: None,
         }
     }
 
@@ -283,6 +293,8 @@ mod tests {
             checksum_status: None,
             checksum_retries: 0,
             media: None,
+            custom_name: None,
+            original_name: None,
         }
     }
 

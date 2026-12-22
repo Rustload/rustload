@@ -444,6 +444,7 @@ pub(super) async fn download(
         (policy == FileExists::Skip)
             .then(|| expected_path(&dir, info, &options, ffmpeg))
             .flatten()
+            .map(|p| rename_path(&p, download.custom_name.as_deref()))
             .filter(|p| p.exists())
     };
     let run = follow(&mut running, live, &cancel, known_size, existing).await;
@@ -474,7 +475,7 @@ pub(super) async fn download(
         }
     };
 
-    let outcome = publish(&work, &file, &dir, policy).await?;
+    let outcome = publish(engine, download, &work, &file, &dir, policy).await?;
     remove_work_dir(&work).await;
     Ok(match outcome {
         Published::Moved { path, size } => {
@@ -573,6 +574,32 @@ fn expected_path(dir: &Path, info: &RawInfo, options: &MediaOptions, ffmpeg: boo
     Some(dir.join(naming::sanitize(&format!("{stem}.{ext}"))))
 }
 
+/// `path` under the name the user gave the file.
+fn rename_path(path: &Path, custom: Option<&str>) -> PathBuf {
+    path.with_file_name(naming::renamed(custom, &path.file_name().unwrap_or_default().to_string_lossy()))
+}
+
+/// Whether yt-dlp saves files like `name` next to a video: subtitles, thumbnail, description.
+pub(super) fn is_companion(name: &str) -> bool {
+    const EXTENSIONS: [&str; 14] = [
+        "vtt",
+        "srt",
+        "ass",
+        "ssa",
+        "lrc",
+        "ttml",
+        "srv1",
+        "srv2",
+        "srv3",
+        "json3",
+        "jpg",
+        "webp",
+        "png",
+        "description",
+    ];
+    name.ends_with(".info.json") || naming::extension(name).is_some_and(|ext| EXTENSIONS.contains(&ext.as_str()))
+}
+
 async fn save_progress(engine: &Engine, id: i64, live: &LiveDownload) {
     let update = DownloadUpdate {
         downloaded: Some(live.downloaded.load(Ordering::Relaxed) as i64),
@@ -599,17 +626,25 @@ enum Published {
 
 /// Moves the finished file (and side files such as subtitles) from the work folder to `dir`,
 /// with the file-exists policy and Rustload's name sanitising.
-async fn publish(work: &Path, file: &Path, dir: &Path, policy: FileExists) -> Result<Published, TaskError> {
+async fn publish(
+    engine: &Engine,
+    download: &DownloadRow,
+    work: &Path,
+    file: &Path,
+    dir: &Path,
+    policy: FileExists,
+) -> Result<Published, TaskError> {
     let file = if file.is_absolute() { file.to_path_buf() } else { work.join(file) };
     if !file.is_file() || file.parent() != Some(work) {
         return Err(TaskError::Fatal(format!("yt-dlp reported an unexpected file: {}", file.display())));
     }
     let original = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let name = naming::sanitize(&original);
-    if policy == FileExists::Skip && dir.join(&name).exists() {
-        return Ok(Published::Exists(dir.join(name)));
+    let target = rename_path(&dir.join(&name), download.custom_name.as_deref());
+    if policy == FileExists::Skip && target.exists() {
+        return Ok(Published::Exists(target));
     }
-    let path = task::finalize(&file, dir, &name, policy).await?;
+    let path = task::place(engine, download.id, &file, dir, &name, policy).await?;
     let size = tokio::fs::metadata(&path).await.map(|m| m.len()).unwrap_or(0);
 
     let original_stem = naming::split_extension(&original).0.to_owned();
@@ -810,6 +845,10 @@ mod tests {
     #[tokio::test]
     async fn publishes_files_with_their_subtitles() {
         let root = tempfile::tempdir().unwrap();
+        let engine = crate::testing::engine(&root.path().join("engine")).await;
+        let link = ["https://video.example/watch".to_owned()];
+        let package = crate::engine::intake::add_links(&engine, &link, &Default::default()).await.unwrap();
+        let mut row = db::downloads::list_by_package(&engine.db, package).await.unwrap().remove(0);
         let work = work_dir(root.path(), 7);
         std::fs::create_dir_all(&work).unwrap();
         std::fs::write(work.join("Clip [abc].mp4"), b"video").unwrap();
@@ -818,7 +857,8 @@ mod tests {
         // Same video downloaded before: renamed, and its subtitles follow.
         std::fs::write(root.path().join("Clip [abc].mp4"), b"old").unwrap();
 
-        let published = publish(&work, &work.join("Clip [abc].mp4"), root.path(), FileExists::Rename).await.unwrap();
+        let published =
+            publish(&engine, &row, &work, &work.join("Clip [abc].mp4"), root.path(), FileExists::Rename).await.unwrap();
         let Published::Moved { path, size } = published else { panic!("not moved") };
         assert_eq!(path, root.path().join("Clip [abc] (1).mp4"));
         assert_eq!(size, 5);
@@ -826,8 +866,17 @@ mod tests {
         assert!(!root.path().join("Clip [abc].f137.mp4.part").exists());
 
         std::fs::write(work.join("Clip [abc].mp4"), b"video").unwrap();
-        let skipped = publish(&work, &work.join("Clip [abc].mp4"), root.path(), FileExists::Skip).await.unwrap();
+        let file = work.join("Clip [abc].mp4");
+        let skipped = publish(&engine, &row, &work, &file, root.path(), FileExists::Skip).await.unwrap();
         assert!(matches!(skipped, Published::Exists(path) if path == root.path().join("Clip [abc].mp4")));
-        assert!(publish(&work, &root.path().join("Clip [abc].mp4"), root.path(), FileExists::Rename).await.is_err());
+        let elsewhere = root.path().join("Clip [abc].mp4");
+        assert!(publish(&engine, &row, &work, &elsewhere, root.path(), FileExists::Rename).await.is_err());
+
+        // Renamed meanwhile, the subtitles too.
+        engine.rename_download(row.id, "Holidays").await.unwrap();
+        row = db::downloads::get(&engine.db, row.id).await.unwrap().unwrap();
+        std::fs::write(work.join("Clip [abc].en.vtt"), b"subs").unwrap();
+        publish(&engine, &row, &work, &file, root.path(), FileExists::Skip).await.unwrap();
+        assert!(root.path().join("Holidays.mp4").exists() && root.path().join("Holidays.en.vtt").exists());
     }
 }

@@ -6,6 +6,7 @@ pub mod categories;
 pub mod downloads;
 pub mod media;
 pub mod packages;
+pub mod paths;
 pub mod plugins;
 pub mod stats;
 pub mod users;

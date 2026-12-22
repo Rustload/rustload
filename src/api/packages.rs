@@ -191,8 +191,6 @@ pub async fn update(
     }
     let name = patch.name.map(|n| n.trim().to_owned()).filter(|n| !n.is_empty());
     let update = PackageUpdate {
-        name_locked: name.as_ref().map(|_| true),
-        name,
         category_id: patch.category_id,
         create_subfolder: patch.create_subfolder,
         extract: patch.extract,
@@ -201,6 +199,9 @@ pub async fn update(
         ..Default::default()
     };
     db::packages::update(state.db(), id, update).await?;
+    if let Some(name) = name.filter(|name| *name != package.name) {
+        state.engine.rename_package(id, &name).await?;
+    }
     state.engine.events.queue_changed();
     state.engine.events.history_changed();
     package_response(&state, id).await
@@ -271,6 +272,35 @@ pub async fn reorder(State(state): State<AppState>, Json(body): Json<Ids>) -> Ap
     db::reorder(state.db(), Table::Packages, &body.ids).await?;
     state.engine.events.queue_changed();
     state.engine.wake();
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+pub struct FolderRequest {
+    category_id: i64,
+}
+
+/// Moves a finished package to another category.
+pub async fn change_folder(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(body): Json<FolderRequest>,
+) -> ApiResult<Json<views::PackageView>> {
+    state.engine.move_package(id, body.category_id).await?;
+    package_response(&state, id).await
+}
+
+#[derive(Deserialize)]
+pub struct DownloadPatch {
+    name: String,
+}
+
+pub async fn rename_download(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(patch): Json<DownloadPatch>,
+) -> ApiResult<StatusCode> {
+    state.engine.rename_download(id, &patch.name).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

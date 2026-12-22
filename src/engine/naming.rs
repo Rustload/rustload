@@ -169,6 +169,28 @@ pub fn unique_path(dir: &Path, name: &str) -> PathBuf {
         .expect("an unused name always exists")
 }
 
+/// What follows the name a user would give the file: `.mkv`, `.part1.rar`, `.tar.gz`, or nothing.
+pub fn suffix(name: &str) -> &str {
+    split_for_numbering(name).1
+}
+
+/// `name` without `suffix`, whatever its case.
+pub fn strip_suffix<'a>(name: &'a str, suffix: &str) -> &'a str {
+    let Some(start) = name.len().checked_sub(suffix.len()) else { return name };
+    match name.get(start..) {
+        Some(end) if start > 0 && end.eq_ignore_ascii_case(suffix) => &name[..start],
+        _ => name,
+    }
+}
+
+/// The name of a file once the user's choice, `custom`, is known.
+pub fn renamed(custom: Option<&str>, name: &str) -> String {
+    match custom {
+        Some(custom) => sanitize(&format!("{custom}{}", suffix(name))),
+        None => name.to_owned(),
+    }
+}
+
 /// `("Movie", ".part1.rar")`, `("data", ".tar.gz")`, `("film", ".mkv")`, `("README", "")`.
 fn split_for_numbering(name: &str) -> (&str, &str) {
     static VOLUME: OnceLock<Regex> = OnceLock::new();
@@ -232,6 +254,18 @@ mod tests {
         assert_eq!(from_url("https://h.com/files/My%20Movie.mkv?x=1").as_deref(), Some("My Movie.mkv"));
         assert_eq!(from_url("https://h.com/dir/").as_deref(), Some("dir"));
         assert_eq!(from_url("https://h.com/").as_deref(), None);
+    }
+
+    #[test]
+    fn keeps_the_extension_of_renamed_files() {
+        assert_eq!(renamed(Some("Heat"), "heat.1995.mkv"), "Heat.mkv");
+        assert_eq!(renamed(Some("Vol. 2"), "x.tar.gz"), "Vol. 2.tar.gz");
+        assert_eq!(renamed(Some("a/b"), "x"), "a_b");
+        assert_eq!(renamed(None, "x.mkv"), "x.mkv");
+        assert_eq!(strip_suffix("Heat.MKV", ".mkv"), "Heat");
+        assert_eq!(strip_suffix("Heat.1995", ".mkv"), "Heat.1995");
+        assert_eq!(strip_suffix(".mkv", ".mkv"), ".mkv");
+        assert_eq!(strip_suffix("é", ".mkv"), "é");
     }
 
     #[test]

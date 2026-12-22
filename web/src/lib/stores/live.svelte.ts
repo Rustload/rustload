@@ -1,8 +1,9 @@
-import { api, type LogEntry, type NoticeEvent, type ProgressEvent, type StatsEvent } from '$lib/api'
+import { api, type FileMove, type LogEntry, type NoticeEvent, type ProgressEvent, type StatsEvent } from '$lib/api'
 import { hasMessage, t } from '$lib/i18n/index.svelte'
 import { formatBytes } from '$lib/utils/format'
 import { auth } from './auth.svelte'
 import { desktop } from './desktop.svelte'
+import { files } from './files.svelte'
 import { accounts, categories, plugins } from './catalog.svelte'
 import { say } from '$lib/i18n/server.svelte'
 import { history } from './history.svelte'
@@ -103,7 +104,11 @@ class Live {
     })
     on<ProgressEvent>('progress', (data) => queue.applyProgress(data))
     on('queue', () => queue.invalidate())
-    on('history', () => history.invalidate())
+    on('history', () => {
+      history.invalidate()
+      files.invalidate()
+    })
+    on<{ moves: FileMove[] }>('files', ({ moves }) => files.push(moves))
     on('plugins', () => plugins.invalidate())
     on<LogEntry>('log', (entry) => logs.push(entry))
     on<NoticeEvent>('notice', (notice) => {
@@ -130,6 +135,7 @@ class Live {
   #resync(): void {
     queue.invalidate()
     history.invalidate()
+    files.invalidate()
     if (logs.loaded) logs.load()
     this.#refresh()
   }

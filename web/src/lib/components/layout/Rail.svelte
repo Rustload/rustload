@@ -5,7 +5,7 @@
   import { view } from '$lib/stores/view.svelte'
   import { formatNumber } from '$lib/utils/format'
   import Logo from './Logo.svelte'
-  import { filterItems, folderItems, settingsItems, type NavItem } from './nav'
+  import { filesItem, filterItems, folderItems, settingsItems, type NavItem } from './nav'
   import RailStatus from './RailStatus.svelte'
 
   /**
@@ -58,6 +58,7 @@
           {#each folderItems() as entry (entry.path)}{@render item(entry)}{/each}
         </ul>
       {/if}
+      <ul class="mt-6">{@render item(filesItem())}</ul>
     {/if}
   </nav>
 

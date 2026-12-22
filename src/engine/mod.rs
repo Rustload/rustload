@@ -4,6 +4,7 @@
 pub mod arr;
 mod checker;
 mod disk_guard;
+pub mod files;
 pub mod grabber;
 mod handler;
 pub mod intake;
@@ -110,6 +111,11 @@ pub struct Engine {
     checker_running: AtomicBool,
     /// Serialises destination folder resolution of packages.
     dir_lock: tokio::sync::Mutex<()>,
+    /// Serialises the last step of downloads and the renaming of files: a new name is never lost
+    /// between the two.
+    names: tokio::sync::Mutex<()>,
+    pub moves: files::Moves,
+    pending_copies: tokio::sync::Mutex<Vec<String>>,
     disk_cache: Mutex<Option<(Instant, Option<DiskInfo>)>>,
     /// Free space is below `storage.min_free_mib` (see `disk_guard.rs`).
     disk_low: AtomicBool,
@@ -162,6 +168,9 @@ impl Engine {
             remote_progress: RwLock::default(),
             checker_running: AtomicBool::new(false),
             dir_lock: tokio::sync::Mutex::new(()),
+            names: tokio::sync::Mutex::new(()),
+            moves: files::Moves::default(),
+            pending_copies: tokio::sync::Mutex::default(),
             disk_cache: Mutex::new(None),
             disk_low: AtomicBool::new(false),
             window_was_open: AtomicBool::new(true),
@@ -184,6 +193,9 @@ impl Engine {
             Ok(0) => {}
             Ok(count) => tracing::info!("resuming {count} interrupted download(s)"),
             Err(error) => tracing::error!("cannot requeue interrupted downloads: {error:#}"),
+        }
+        if let Err(error) = self.clean_copies().await {
+            tracing::error!("cannot clean up interrupted copies: {error:#}");
         }
         tokio::spawn(self.clone().run_ticker());
 
