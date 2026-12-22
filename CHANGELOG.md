@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-22
+
 ### Changed
 
 - Large screens are put to use: text and controls grow a little with the window, settings and statistics
@@ -164,7 +166,8 @@ First public version.
 - Ready-to-run binaries for Linux (static, x86-64 and ARM64), Windows and macOS, published with
   their checksums and a build provenance attestation.
 
-[Unreleased]: https://github.com/rustload/rustload/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/rustload/rustload/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/rustload/rustload/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/rustload/rustload/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/rustload/rustload/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/rustload/rustload/releases/tag/v1.0.0

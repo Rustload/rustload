@@ -3946,7 +3946,7 @@ SOFTWARE.
 
 ### MIT License
 
-Used by [rustload 2.0.0](https://crates.io/crates/rustload/2.0.0).
+Used by [rustload 2.0.1](https://crates.io/crates/rustload/2.0.1).
 
 ```text
 MIT License
