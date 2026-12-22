@@ -28,7 +28,7 @@ body:
     attributes:
       label: Rustload version
       description: Shown in Settings › System.
-      placeholder: 2.0.0
+      placeholder: 2.0.1
     validations:
       required: true
   - type: dropdown
