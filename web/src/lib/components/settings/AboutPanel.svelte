@@ -2,9 +2,10 @@
   import BookOpen from '@lucide/svelte/icons/book-open'
   import Bug from '@lucide/svelte/icons/bug'
   import Code from '@lucide/svelte/icons/code'
+  import Heart from '@lucide/svelte/icons/heart'
   import Button from '$lib/components/ui/Button.svelte'
   import Panel from '$lib/components/ui/Panel.svelte'
-  import { docs, ISSUES_URL, PROJECT_URL } from '$lib/config'
+  import { docs, ISSUES_URL, PROJECT_URL, SUPPORT_URL } from '$lib/config'
   import { t } from '$lib/i18n/index.svelte'
   import { system } from '$lib/stores/system.svelte'
   import { formatDuration } from '$lib/utils/format'
@@ -36,6 +37,7 @@
     <Button icon={BookOpen} href={docs()} external>{t('settings.about.docs')}</Button>
     <Button icon={Code} href={PROJECT_URL} external>{t('settings.about.source')}</Button>
     <Button icon={Bug} href={ISSUES_URL} external>{t('settings.about.issues')}</Button>
+    <Button icon={Heart} href={SUPPORT_URL} external>{t('settings.about.support')}</Button>
   </div>
   <p class="text-small text-fg-faint">{t('settings.about.license')}</p>
 </Panel>
