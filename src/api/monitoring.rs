@@ -59,7 +59,7 @@ pub async fn metrics(State(state): State<AppState>, headers: HeaderMap) -> ApiRe
 }
 
 /// `Authorization: Bearer <key>` (what Prometheus sends) or `X-Api-Key: <key>`.
-fn presented_key(headers: &HeaderMap) -> Option<&str> {
+pub(super) fn presented_key(headers: &HeaderMap) -> Option<&str> {
     let bearer = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())

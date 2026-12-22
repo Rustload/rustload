@@ -674,7 +674,7 @@ export const fr: Messages = {
         'Clic droit sur un lien ou une page, ou récupérez tous les liens d’une page. Pour Chrome, Edge, Brave et Firefox.',
       getExtension: 'Obtenir l’extension',
       extensionApp:
-        'Dans les réglages de l’extension, connectez-la à l’app sur cet ordinateur, ou indiquez l’adresse {address} et la clé d’API ci-dessus.',
+        'Dans les réglages de l’extension, connectez-la à l’app sur cet ordinateur, ou indiquez l’adresse {address} et la clé d’API ci-dessous.',
       bookmarklet: 'Favori',
       bookmarkletHint:
         'Glissez ce bouton dans votre barre de favoris, puis cliquez dessus sur n’importe quelle page pour envoyer le texte sélectionné ou la page.',
@@ -700,7 +700,7 @@ export const fr: Messages = {
     metrics: {
       intro: 'Des chiffres en direct pour Prometheus et Grafana : vitesse, file, disque, comptes.',
       enabled: 'Exposer les métriques',
-      auth: 'Prometheus s’authentifie avec la clé d’API ci-dessus, comme jeton « bearer » :',
+      auth: 'Prometheus s’authentifie avec la clé d’API affichée dans Connexions, comme jeton « bearer » :',
     },
     integrations: {
       sources: 'Recevoir des liens',
@@ -739,7 +739,7 @@ export const fr: Messages = {
         size: 'taille totale en octets',
         files: 'chemins des fichiers, un par ligne',
       },
-      advanced: 'Pour les développeurs',
+      advanced: 'Scripts et mesures',
     },
     media: {
       tools: 'Outils de téléchargement',
@@ -895,6 +895,18 @@ export const fr: Messages = {
       copyKey: 'Copier la clé d’API',
       paths: 'Les deux doivent voir le dossier des téléchargements sous le même chemin.',
       guide: 'Guide pas à pas',
+    },
+    mcp: {
+      title: 'Assistants IA',
+      intro: 'Claude et d’autres suivent vos téléchargements et en ajoutent quand vous le demandez.',
+      how: 'Dans un assistant qui accepte les serveurs MCP en HTTP, ajoutez-en un avec :',
+      address: 'Adresse',
+      header: 'En-tête',
+      key: 'votre clé d’API',
+      copyAddress: 'Copier l’adresse',
+      copyCommand: 'Copier la commande Claude Code',
+      safe: 'Un assistant peut ajouter, mettre en pause, renommer et déplacer des téléchargements. Il ne peut rien supprimer, ni voir vos paramètres et vos comptes.',
+      guide: 'Ce qu’il peut faire',
     },
   },
 }

@@ -560,9 +560,8 @@ done:
 
 ## Hooks
 
-*Settings › Connections › For developers* runs a shell command (`sh -c`, `cmd /C` on Windows) when a package
-finishes or fails.
-Details are passed as environment variables:
+*Settings › System › Scripts and metrics* runs a shell command (`sh -c`, `cmd /C` on Windows) when a
+package finishes or fails. Details are passed as environment variables:
 
 | Variable | Content |
 |---|---|
@@ -601,6 +600,46 @@ Rustload's address, any username and the API key as password.
 
 Step by step, with the volumes to mount: [sonarr-radarr.md](sonarr-radarr.md).
 
+## AI assistants
+
+An assistant that speaks the [Model Context Protocol](https://modelcontextprotocol.io) can follow your
+downloads and add some when you ask: “download these links to Movies”, “what is still running?”, “why did
+this one fail?”. The access is off by default: turn on *Settings › Connections › AI assistants*, which gives
+the address (`http://<your server>:8800/mcp`) and the header to send, `Authorization: Bearer <API key>`.
+
+In Claude Code:
+
+```sh
+claude mcp add --transport http rustload http://localhost:8800/mcp --header "Authorization: Bearer $KEY"
+```
+
+In applications configured with a JSON file, usually:
+
+```json
+{
+  "mcpServers": {
+    "rustload": {
+      "type": "http",
+      "url": "http://localhost:8800/mcp",
+      "headers": { "Authorization": "Bearer <API key>" }
+    }
+  }
+}
+```
+
+The application must reach Rustload itself. Those that run on their maker's servers cannot see an address
+of your local network, and usually ask for OAuth, which Rustload does not have.
+
+| The assistant can | It cannot |
+|---|---|
+| Read the queue, the history, the speed and the free space | Delete a download or a file |
+| Add links and magnets, choosing the folder, the name and the archive password | See links, passwords, settings or accounts |
+| Pause, resume, try again | Change folders and their rules |
+| Rename a download or a file, move a finished download to another of your folders | Reach anything outside your folders |
+
+The names of downloads and files come from web sites, and an assistant reads them. Let it ask you before it
+acts, as most do by default. A new API key closes the access at once.
+
 ## Monitoring
 
 **Diagnostics**: *Settings › System* runs a series of checks — folders writable, disk space, 7-Zip, video
@@ -612,7 +651,7 @@ its result when reporting a problem.
 database answers (`503` otherwise). The Docker image uses it as its `HEALTHCHECK`; uptime monitors
 can poll it too.
 
-**Prometheus**: enable *Settings › Connections › For developers* to serve `/metrics` (speed,
+**Prometheus**: enable *Settings › System › Scripts and metrics* to serve `/metrics` (speed,
 queue, disk space, completed and failed files, debrid account traffic and expiry; accounts are
 labelled with their provider and id, never their name, which often holds an e-mail address).
 Scrapers authenticate with the API key as a bearer token:

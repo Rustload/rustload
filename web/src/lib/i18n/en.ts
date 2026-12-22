@@ -658,7 +658,7 @@ export const en = {
       extensionHint: 'Right-click any link or page, or grab every link of a page. For Chrome, Edge, Brave and Firefox.',
       getExtension: 'Get the extension',
       extensionApp:
-        'In the extension’s settings, connect it to the app on this computer, or enter the address {address} and the API key above.',
+        'In the extension’s settings, connect it to the app on this computer, or enter the address {address} and the API key below.',
       bookmarklet: 'Bookmarklet',
       bookmarkletHint:
         'Drag this button to your bookmarks bar. Click it on any page to send the selected text or the page.',
@@ -683,7 +683,7 @@ export const en = {
     metrics: {
       intro: 'Live numbers for Prometheus and Grafana: speed, queue, disk, accounts.',
       enabled: 'Expose metrics',
-      auth: 'Prometheus authenticates with the API key above, as a bearer token:',
+      auth: 'Prometheus authenticates with the API key shown under Connections, as a bearer token:',
     },
     integrations: {
       sources: 'Receive links',
@@ -718,7 +718,7 @@ export const en = {
         size: 'total size in bytes',
         files: 'file paths, one per line',
       },
-      advanced: 'For developers',
+      advanced: 'Scripts and metrics',
     },
     media: {
       tools: 'Download tools',
@@ -868,6 +868,18 @@ export const en = {
       copyKey: 'Copy the API key',
       paths: 'Both must see the downloads folder under the same path.',
       guide: 'Step-by-step guide',
+    },
+    mcp: {
+      title: 'AI assistants',
+      intro: 'Claude and others follow your downloads and add some when you ask.',
+      how: 'In an assistant that accepts MCP servers over HTTP, add one with:',
+      address: 'Address',
+      header: 'Header',
+      key: 'your API key',
+      copyAddress: 'Copy the address',
+      copyCommand: 'Copy the Claude Code command',
+      safe: 'An assistant can add, pause, rename and move downloads. It cannot delete anything, nor see your settings and accounts.',
+      guide: 'What it can do',
     },
   },
 }

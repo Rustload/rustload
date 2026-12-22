@@ -323,6 +323,8 @@ pub struct Integrations {
     pub api_key: String,
     /// Serve Prometheus metrics on `/metrics`.
     pub metrics: bool,
+    /// Answer AI assistants on `/mcp` (see `api::mcp`).
+    pub mcp: bool,
     pub arr: Arr,
 }
 

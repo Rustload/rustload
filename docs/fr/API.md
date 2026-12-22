@@ -569,6 +569,35 @@ environ jusqu’à `activated` (un compte est créé) ou `expired`.
 
 Un outil tiers peut s’identifier avec l’en-tête `X-Api-Key: <clé>` au lieu du cookie de session.
 
+## Assistants IA — `POST /mcp`
+
+Un serveur [Model Context Protocol](https://modelcontextprotocol.io) en HTTP (mise en place :
+[configuration.md](configuration.md#assistants-ia)). Il est en dehors de `/api` et répond `404` tant que
+`settings.integrations.mcp` ne vaut pas `true`. Il demande la clé d’API, envoyée dans
+`Authorization: Bearer <clé>` ou `X-Api-Key: <clé>` (`401` sinon ; aucune identification quand elle est
+désactivée sur le serveur). Une requête dont l’`Origin` est un autre site reçoit `403`.
+
+La version `2026-07-28` est servie, avec ses en-têtes et `server/discover` ; les clients de `2025-11-25` et
+`2025-06-18` commencent par `initialize`. Une requête par `POST`, avec une réponse en JSON : ni session ni
+flux (`GET` et `DELETE` répondent `405`).
+
+| Outil | Arguments | Réponse |
+|---|---|---|
+| `get_status` | – | Vitesse, fichiers en cours et en attente, temps restant, pause, espace disque libre |
+| `list_downloads` | `limit?` (20, 100 au plus) | Téléchargements non terminés |
+| `search_history` | `query?`, `limit?` | Téléchargements terminés, les plus récents d’abord |
+| `get_download` | `id` | Un téléchargement avec ses fichiers |
+| `list_folders` | – | Noms et chemins des dossiers |
+| `add_download` | `links[]`, `name?`, `folder?` (un nom), `archive_password?`, `paused?` | Ce qui a été ajouté |
+| `pause`, `resume` | `id?` | Un téléchargement, ou toute la file sans `id` |
+| `retry` | `id` | |
+| `rename_download` | `id`, `name` | |
+| `rename_file` | `file_id`, `name` | |
+| `move_download` | `id`, `folder` | |
+
+Aucun outil ne supprime quoi que ce soit. Les réponses ne contiennent jamais les liens des fichiers. Un refus
+est une réponse avec `isError: true` et sa raison.
+
 ## Sonarr, Radarr, Lidarr et Prowlarr — `/api/v2`
 
 La partie de l’[API WebUI de qBittorrent](https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-(qBittorrent-4.1))
@@ -876,6 +905,7 @@ type Settings = {
   integrations: {
     api_key: string                 // en lecture seule ici ; à renouveler par POST /api/settings/api-key
     metrics: boolean                // métriques Prometheus sur /metrics (false par défaut)
+    mcp: boolean                    // répondre aux assistants IA sur /mcp (false par défaut)
     arr: {                          // client de téléchargement de Sonarr, Radarr, Lidarr et Prowlarr
       enabled: boolean              // false par défaut : /api/v2 répond 404
     }

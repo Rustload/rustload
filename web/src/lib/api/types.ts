@@ -284,6 +284,8 @@ export type Settings = {
   integrations: {
     api_key: string
     metrics: boolean
+    /** Answers AI assistants on `/mcp`. */
+    mcp: boolean
     /** Answers Sonarr and Radarr as a download client. */
     arr: { enabled: boolean }
   }

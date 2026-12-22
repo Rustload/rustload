@@ -48,9 +48,9 @@ pub async fn list(State(state): State<AppState>) -> ApiResult<Json<PackageList>>
 
 #[derive(Deserialize)]
 pub struct AddRequest {
-    links: String,
+    pub(super) links: String,
     #[serde(flatten)]
-    options: AddOptions,
+    pub(super) options: AddOptions,
 }
 
 pub async fn add(State(state): State<AppState>, Json(body): Json<AddRequest>) -> ApiResult<Json<PackageList>> {
@@ -85,7 +85,7 @@ pub async fn add_batch(State(state): State<AppState>, Json(body): Json<BatchRequ
 
 /// Refuses what intake would reject half-way: no link, an unknown category, magnets without an
 /// account able to process them. `context` prefixes error messages.
-async fn validate_add(state: &AppState, request: &AddRequest, context: &str) -> ApiResult<()> {
+pub(super) async fn validate_add(state: &AppState, request: &AddRequest, context: &str) -> ApiResult<()> {
     let links = intake::parse_links(&request.links);
     if links.http.is_empty() && links.magnets.is_empty() {
         return Err(ApiError::bad_request("NO_LINKS", format!("{context}no link found")));

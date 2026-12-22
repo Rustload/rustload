@@ -13,9 +13,9 @@ use crate::{
 
 #[derive(Serialize)]
 pub struct PackageView {
-    id: i64,
+    pub(super) id: i64,
     pub(super) name: String,
-    category_id: Option<i64>,
+    pub(super) category_id: Option<i64>,
     pub(super) dest_dir: Option<String>,
     create_subfolder: bool,
     extract: bool,
@@ -24,7 +24,7 @@ pub struct PackageView {
     source_kind: SourceKind,
     pub(super) status: PackageStatus,
     pub(super) paused: bool,
-    error: Option<String>,
+    pub(super) error: Option<String>,
     pub(super) debrid: Option<DebridProgress>,
     extract_progress: Option<f64>,
     verify_progress: Option<f64>,
@@ -39,16 +39,16 @@ pub struct PackageView {
 
 #[derive(Serialize)]
 pub struct DownloadView {
-    id: i64,
+    pub(super) id: i64,
     package_id: i64,
     url: String,
     pub(super) filename: Option<String>,
     pub(super) size: Option<i64>,
     pub(super) downloaded: i64,
-    status: DownloadStatus,
-    error: Option<String>,
+    pub(super) status: DownloadStatus,
+    pub(super) error: Option<String>,
     via: Option<String>,
-    host: Option<String>,
+    pub(super) host: Option<String>,
     pub(super) path: Option<String>,
     attempts: i64,
     retry_at: Option<i64>,

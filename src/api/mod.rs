@@ -14,6 +14,9 @@ mod files;
 mod history;
 mod links;
 mod logs;
+mod mcp;
+#[cfg(test)]
+mod mcp_tests;
 mod media;
 mod monitoring;
 mod packages;
@@ -160,6 +163,7 @@ pub fn router(state: AppState) -> Router {
         .merge(api)
         .nest("/api/v2", arr::router(state.clone()))
         .route("/metrics", get(monitoring::metrics))
+        .route("/mcp", post(mcp::handle).fallback(mcp::method_not_allowed))
         .fallback(crate::web::serve)
         .layer(middleware::from_fn_with_state(state.clone(), client::guard_host))
         .layer(DefaultBodyLimit::max(32 * 1024 * 1024))

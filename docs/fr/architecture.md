@@ -44,7 +44,7 @@ page explique comment les morceaux s’assemblent, pour qui veut contribuer.
 | `src/engine/files.rs` | Renomme et déplace les fichiers une fois téléchargés, et liste les dossiers de l’utilisateur ; on n’y entre que par `locate`, qui refuse ce qui est en dehors |
 | `src/checksum.rs` | Algorithmes, lecture des fichiers de sommes (`.sfv`, `.md5`, `.sha*`), calcul au fil de la lecture |
 | `src/integrations/` | Dossier surveillé, Click'n'Load, notifications, scripts, bot Telegram |
-| `src/api/` | Réponses HTTP, identification, vues JSON ; `arr.rs` répond à Sonarr, Radarr... comme un serveur qBittorrent (`/api/v2`) |
+| `src/api/` | Réponses HTTP, identification, vues JSON ; `arr.rs` répond à Sonarr, Radarr... comme un serveur qBittorrent (`/api/v2`), `mcp.rs` aux assistants IA (`/mcp`) |
 | `src/net.rs` | Règles sur les adresses et les noms : local ou public, réseaux de confiance |
 | `src/fetch.rs` | Client HTTP des téléchargements et des vérifications de liens (aucune redirection d’internet vers le réseau local), réponses de taille limitée |
 | `src/events.rs` | Bus d’événements qui alimente les Server-Sent Events |
@@ -104,8 +104,9 @@ Les liens vidéo (et les pages web avec `media.generic_pages`) suivent un autre 
 3. **Dossier** : le dossier du package est choisi une fois (catégorie, sinon `organize` d’un plugin de
    l’utilisateur, sinon catégorie automatique ; puis ses sous-dossiers ou le dossier dédié).
 4. **Transfert** dans `<nom>.<id>.rlpart`, avec l’état de reprise enregistré toutes les 10 s.
-5. **Fin** : le fichier est renommé selon le choix fait pour les fichiers existants, puis `lifecycle.rs` fait
-   avancer le package (extraction, historique, notifications, scripts).
+5. **Fin** : le fichier est renommé selon le choix fait pour les fichiers existants, sous le nom que
+   l’utilisateur lui a donné entre-temps s’il y en a un, puis `lifecycle.rs` fait avancer le package
+   (extraction, historique, notifications, scripts).
 
 Les erreurs sont classées : *transient* est retentée avec une attente qui s’allonge, *fatal* met le fichier en
 échec, *stopped* le remet en pause ou en attente.

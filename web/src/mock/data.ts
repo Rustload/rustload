@@ -259,6 +259,7 @@ export const settings: Settings = {
   integrations: {
     api_key: '9c1f2e7a4b8d6035f1a2c3e4d5b6a7f80e3d4c5b6a7f8e9d0c1b2a3f4e5d6c7b',
     metrics: false,
+    mcp: false,
     arr: { enabled: false },
   },
   media: {

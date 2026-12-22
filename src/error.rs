@@ -37,6 +37,10 @@ impl ApiError {
         Self::new(StatusCode::UNAUTHORIZED, "UNAUTHORIZED", "authentication required")
     }
 
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
     pub fn internal(error: impl std::fmt::Display) -> Self {
         tracing::error!("internal error: {error:#}");
         Self::new(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL", "internal server error")

@@ -8,6 +8,7 @@
   import { api, type DiagnosticCheck } from '$lib/api'
   import AboutPanel from '$lib/components/settings/AboutPanel.svelte'
   import LogsPanel from '$lib/components/settings/LogsPanel.svelte'
+  import ScriptsPanel from '$lib/components/settings/ScriptsPanel.svelte'
   import Alert from '$lib/components/ui/Alert.svelte'
   import Button from '$lib/components/ui/Button.svelte'
   import Loading from '$lib/components/ui/Loading.svelte'
@@ -155,5 +156,7 @@
 </Panel>
 
 <AboutPanel />
+
+<ScriptsPanel />
 
 <LogsPanel />

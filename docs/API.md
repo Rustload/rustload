@@ -559,6 +559,35 @@ Device flow: show `user_code` + a link to `verification_url`, then call `poll` e
 
 Third-party tools can authenticate with the `X-Api-Key: <key>` header instead of the session cookie.
 
+## AI assistants — `POST /mcp`
+
+A [Model Context Protocol](https://modelcontextprotocol.io) server over HTTP (setup:
+[configuration.md](configuration.md#ai-assistants)). It lives outside `/api` and answers `404` unless
+`settings.integrations.mcp` is `true`. It authenticates with the API key, sent as
+`Authorization: Bearer <key>` or `X-Api-Key: <key>` (`401` otherwise; no authentication when auth is
+disabled server-side). A request whose `Origin` is another site gets `403`.
+
+Version `2026-07-28` is served, with its headers and `server/discover`; clients of `2025-11-25` and
+`2025-06-18` open with `initialize`. One request per `POST`, answered in JSON: no session, no stream (`GET`
+and `DELETE` answer `405`).
+
+| Tool | Arguments | Answer |
+|---|---|---|
+| `get_status` | – | Speed, files in progress and waiting, time left, pause, free disk space |
+| `list_downloads` | `limit?` (20, at most 100) | Unfinished downloads |
+| `search_history` | `query?`, `limit?` | Finished downloads, newest first |
+| `get_download` | `id` | A download with its files |
+| `list_folders` | – | Names and paths of the folders |
+| `add_download` | `links[]`, `name?`, `folder?` (a name), `archive_password?`, `paused?` | What was added |
+| `pause`, `resume` | `id?` | A download, or the whole queue without `id` |
+| `retry` | `id` | |
+| `rename_download` | `id`, `name` | |
+| `rename_file` | `file_id`, `name` | |
+| `move_download` | `id`, `folder` | |
+
+No tool deletes anything. Answers never hold the links of the files. A refusal is an answer with
+`isError: true` and its reason.
+
 ## Sonarr, Radarr, Lidarr and Prowlarr — `/api/v2`
 
 The subset of the [qBittorrent WebUI API](https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-(qBittorrent-4.1))
@@ -865,6 +894,7 @@ type Settings = {
   integrations: {
     api_key: string                 // read-only here; regenerate with POST /api/settings/api-key
     metrics: boolean                // serve Prometheus metrics on /metrics (default false)
+    mcp: boolean                    // answer AI assistants on /mcp (default false)
     arr: {                          // download client of Sonarr, Radarr, Lidarr and Prowlarr
       enabled: boolean              // default false: /api/v2 answers 404
     }

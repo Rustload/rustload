@@ -44,7 +44,7 @@ page explains how the pieces fit together, for contributors.
 | `src/engine/files.rs` | Renames and moves files once downloaded, and lists the user's folders; the only way in is `locate`, which refuses what is outside them |
 | `src/checksum.rs` | Hash algorithms, checksum file parsing (`.sfv`, `.md5`, `.sha*`), streaming file hashing |
 | `src/integrations/` | Watch folder, Click'n'Load, notifications, hooks, Telegram bot |
-| `src/api/` | HTTP handlers, authentication, JSON views; `arr.rs` answers Sonarr, Radarr... like a qBittorrent server (`/api/v2`) |
+| `src/api/` | HTTP handlers, authentication, JSON views; `arr.rs` answers Sonarr, Radarr... like a qBittorrent server (`/api/v2`), `mcp.rs` answers AI assistants (`/mcp`) |
 | `src/net.rs` | Address and host name rules: local or public, trusted networks |
 | `src/fetch.rs` | HTTP client of downloads and link checks (no redirect from the internet to the local network), bounded response bodies |
 | `src/events.rs` | Event bus feeding Server-Sent Events |
@@ -104,8 +104,8 @@ Media links (and web pages with `media.generic_pages`) take another path, see be
    automatic category; then its layout or the sub-folder).
 4. **Transfer** into `<name>.<id>.rlpart`, with the resume state saved every 10 s.
 5. **Finalize**: rename according to the file-exists policy, under the name the user gave it meanwhile
-   if any, then let `lifecycle.rs` move the
-   package forward (extraction, history, notifications, hooks).
+   if any, then let `lifecycle.rs` move the package forward (extraction, history, notifications,
+   hooks).
 
 Errors are classified: *transient* errors are retried with exponential backoff, *fatal* ones fail
 the file, *stopped* puts it back as paused or queued.

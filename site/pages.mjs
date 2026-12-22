@@ -69,6 +69,12 @@ export const groups = [
         file: 'docs/plugins.md',
       },
       config(
+        'assistants',
+        ['AI assistants', 'Assistants IA'],
+        ['Let Claude or another assistant follow your downloads and add some.', 'Laisser Claude ou un autre assistant suivre vos téléchargements et en ajouter.'],
+        'AI assistants',
+      ),
+      config(
         'notifications',
         ['Notifications', 'Notifications'],
         ['Telegram, notifications and scripts, when a download ends.', 'Telegram, notifications et scripts, à la fin d’un téléchargement.'],

@@ -574,8 +574,8 @@ plein ou quand toute la file est terminée :
 
 ## Scripts
 
-*Paramètres › Connexions › Pour les développeurs* peut lancer une commande (`sh -c`, `cmd /C` sous Windows) quand un téléchargement
-se termine ou échoue. Les détails sont donnés dans des variables d’environnement :
+*Paramètres › Système › Scripts et mesures* peut lancer une commande (`sh -c`, `cmd /C` sous Windows) quand
+un téléchargement se termine ou échoue. Les détails sont donnés dans des variables d’environnement :
 
 | Variable | Contenu |
 |---|---|
@@ -616,6 +616,47 @@ passe.
 
 Pas à pas, avec les volumes à monter : [sonarr-radarr.md](sonarr-radarr.md).
 
+## Assistants IA
+
+Un assistant qui parle le [Model Context Protocol](https://modelcontextprotocol.io) peut suivre vos
+téléchargements et en ajouter quand vous le demandez : « télécharge ces liens dans Films », « qu’est-ce qui
+tourne encore ? », « pourquoi celui-ci a échoué ? ». L’accès est désactivé par défaut : activez
+*Paramètres › Connexions › Assistants IA*, qui donne l’adresse (`http://<votre serveur>:8800/mcp`) et
+l’en-tête à envoyer, `Authorization: Bearer <clé d'API>`.
+
+Dans Claude Code :
+
+```sh
+claude mcp add --transport http rustload http://localhost:8800/mcp --header "Authorization: Bearer $KEY"
+```
+
+Dans les applications configurées par un fichier JSON, en général :
+
+```json
+{
+  "mcpServers": {
+    "rustload": {
+      "type": "http",
+      "url": "http://localhost:8800/mcp",
+      "headers": { "Authorization": "Bearer <clé d'API>" }
+    }
+  }
+}
+```
+
+L’application doit pouvoir joindre Rustload elle-même. Celles qui tournent sur les serveurs de leur éditeur ne
+voient pas une adresse de votre réseau local, et demandent en général OAuth, que Rustload n’a pas.
+
+| L’assistant peut | Il ne peut pas |
+|---|---|
+| Lire la file, l’historique, la vitesse et l’espace libre | Supprimer un téléchargement ou un fichier |
+| Ajouter des liens et des magnets, en choisissant le dossier, le nom et le mot de passe des archives | Voir les liens, les mots de passe, les paramètres ou les comptes |
+| Mettre en pause, reprendre, réessayer | Changer les dossiers et leurs règles |
+| Renommer un téléchargement ou un fichier, déplacer un téléchargement terminé vers un autre de vos dossiers | Atteindre quoi que ce soit en dehors de vos dossiers |
+
+Les noms des téléchargements et des fichiers viennent de sites web, et un assistant les lit. Laissez-le vous
+demander avant d’agir, comme la plupart le font par défaut. Une nouvelle clé d’API ferme l’accès aussitôt.
+
 ## Surveillance
 
 **Diagnostic** : *Paramètres › Système* passe une série de vérifications en revue (dossiers accessibles en
@@ -627,7 +668,7 @@ Joignez son résultat quand vous signalez un problème.
 données répond (`503` sinon). L’image Docker s’en sert comme `HEALTHCHECK`, et un outil de supervision peut
 l’interroger aussi.
 
-**Prometheus** : activez *Paramètres › Connexions › Pour les développeurs* pour servir `/metrics` (vitesse,
+**Prometheus** : activez *Paramètres › Système › Scripts et mesures* pour servir `/metrics` (vitesse,
 file, espace disque, fichiers terminés et en échec, trafic et expiration des comptes, désignés par leur
 fournisseur et leur numéro, jamais par leur nom, qui contient souvent une adresse e-mail). Prometheus
 s’identifie avec la clé d’API, comme jeton « bearer » :

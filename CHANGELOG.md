@@ -14,6 +14,9 @@ All notable changes to this project are documented here. The format follows
   there, without access to anything else on the server.
 - *Move* sends a finished download to another of your folders and sorts it there. To another disk, it
   is copied in the background and only then deleted.
+- AI assistants: Claude and others can follow your downloads, add links, pause, rename and move, through a
+  built-in MCP server. Off by default, with the API key, and nothing can be deleted from there. See
+  [docs/configuration.md](docs/configuration.md#ai-assistants).
 
 ### Changed
 
@@ -21,6 +24,7 @@ All notable changes to this project are documented here. The format follows
 - Adding a folder asks one question, what you want to keep there: series, movies, videos, music, books,
   software, what has certain words in its name, or nothing by itself. The regular expression, the
   extensions and the sub-folders are under *Advanced*, and existing folders keep theirs.
+- *For developers* is now *Settings › System › Scripts and metrics*.
 
 ### Fixed
 
