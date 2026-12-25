@@ -186,16 +186,16 @@ importers:
   .:
     devDependencies:
       marked:
-        specifier: 18.4.2
-        version: 18.4.2
+        specifier: 18.4.4
+        version: 18.4.4
 
 packages:
 
-  marked@18.4.2:
-    resolution: {integrity: sha512-EHujIgGWudiac7qfNcbxZNaxyQej0dGsZhcxGzbnO4HeqaAntrvOnVE5RGrDRMMLjnmooblSINei/xD05Ma0wQ==}
+  marked@18.4.4:
+    resolution: {integrity: sha512-ckL5Z3LCJOwBqkBvc8CyXeLTQEuudO3UPs7aqAt//ffRQX8vsX/T5aIHmyl4ppMXUwQbZCRzGCQVtlYRgPbGkA==}
     engines: {node: '>= 20'}
     hasBin: true
 
 snapshots:
 
-  marked@18.4.2: {}
+  marked@18.4.4: {}

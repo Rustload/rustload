@@ -6,7 +6,7 @@
     "build": "node build.mjs"
   },
   "devDependencies": {
-    "marked": "18.4.2"
+    "marked": "18.4.4"
   },
   "packageManager": "pnpm@12.30.1"
 }
